@@ -1306,7 +1306,7 @@ export default class Spaces extends View {
             .child(settingsButton(t, openSettings)))
           .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover))
             .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14)))))
-      .child(this.followDrag(v_flex()).flex_1().min_h(0).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      .child(this.followDrag(v_flex()).flex_1().min_h(0).pb(collapsed ? 14 : 0).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         .when(Boolean(this.machinePress?.dragging || this.spacePress?.dragging), el => el.cursor_grabbing())
         .on_size_change((size, cx) => {
           // Herdr can report the same viewport size again after a list update.
@@ -1315,7 +1315,8 @@ export default class Spaces extends View {
           if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); }
         })
         .on_mouse_up("left", (_e, cx) => this.cancelDrag(cx))
-        .children(list));
+        .children(list)
+        .when(!collapsed, el => el.child(div().h(1).flex_none())));
   }
 
   pressSpace(w, position, cx) {
