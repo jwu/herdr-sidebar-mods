@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.14.2 - 2026-11-30
+
 - The bottom of the expanded Spaces list uses the same gap as the rows above it.
 
 ## 0.14.1 - 2026-11-30
