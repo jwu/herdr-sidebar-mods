@@ -933,6 +933,7 @@ export default class Spaces extends View {
         .on_mouse_down("left", press)
         .on_mouse_move(over)
         .on_mouse_up("left", release);
+      const headerTop = before === 0 ? 4 : 1;
       const head = collapsed
         ? drag(v_flex().id(`machine-${m ?? "local"}`).relative().flex_none().mt(4).w(RAIL_CELL).h(30).items_center().justify_center().rounded(4).bg(t.surface)
           .tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "Local")
@@ -943,7 +944,7 @@ export default class Spaces extends View {
             .when(showBadge && Boolean(m), el => el.child(statusDot().absolute().right(-3).bottom(-2).border_1().border_color(t.chrome)))
             .when(m === null && this.cup === "on", el => el.child(div().absolute().right(-3).bottom(-2).size(6).rounded(3).border_1().border_color(t.surface).bg(t.ansi3))))
           .when(machine?.keeps_running_after_logout === false, el => el.child(warning())))
-        : drag(v_flex().id(`machine-${m ?? "local"}`).relative().flex_none().mt(4).mb(1).pl(collapsed ? 0 : 18).pr(collapsed ? 0 : SCROLL_GUTTER).pt(5).pb(6).bg(t.surface)
+        : drag(v_flex().id(`machine-${m ?? "local"}`).relative().flex_none().mt(headerTop).mb(1).pl(collapsed ? 0 : 18).pr(collapsed ? 0 : SCROLL_GUTTER).pt(5).pb(6).bg(t.surface)
           .text_size(13.5).font_medium().text_color(connected ? t.foreground : t.muted)
           .hover(s => s.bg(t.hover))
           .when(dragging && this.machinePress.m === m, (el) => el.opacity(0.5))

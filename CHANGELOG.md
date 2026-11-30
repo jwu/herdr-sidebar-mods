@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- In Spaces, the gap before the next machine header matches the gap above the first space row, whether the machine is expanded or folded.
+
 ## 0.14.0 - 2026-11-27
 
 - In Agents, a root agent in Done shows a solid yellow dot while any of its live sub-agents is still working.
