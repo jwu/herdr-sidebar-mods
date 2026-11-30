@@ -109,8 +109,8 @@ function terminalTree(terms) {
 const AT_ONCE = 6;
 
 const SAMPLE_EVERY = 5000;
-const CPU_WARN = 75;
-const MEM_WARN = 80;
+const USAGE_WARN = 70;
+const USAGE_HIGH = 85;
 // A machine row's CPU sparkline: samples kept, bar width and gap, its height.
 const HISTORY = 16;
 const BAR_W = 3;
@@ -459,9 +459,9 @@ export default class Spaces extends View {
     // Numbers only, and not much room for them: tuck the line in under the icon.
     const tight = graphs === "none";
     const stale = s.stale === true;
-    const tone = (v, warn) => (v >= 90 ? t.ansi1 : v >= warn ? t.ansi3 : stale ? t.muted : t.foreground);
-    const share = (v, warn) => div().flex_none().min_w(28).flex().justify_end()
-      .text_color(stale ? t.muted : v == null ? t.dim : v >= 90 ? t.ansi1 : v >= warn ? t.ansi3 : t.foreground)
+    const tone = v => (v >= USAGE_HIGH ? t.ansi1 : v >= USAGE_WARN ? t.ansi3 : stale ? t.muted : t.foreground);
+    const share = v => div().flex_none().min_w(28).flex().justify_end()
+      .text_color(stale ? t.muted : v == null ? t.dim : tone(v))
       .child(v == null ? "\u2014" : `${Math.round(v)}%`);
     const pad = HISTORY - hist.length;
     const spark = h_flex().flex_none().items_end().gap(BAR_GAP).h(GRAPH_H)
@@ -469,23 +469,23 @@ export default class Spaces extends View {
         const v = i < pad ? null : hist[i - pad];
         return v == null
           ? div().w(BAR_W).h(2).rounded(1).bg(t.border)
-          : div().w(BAR_W).h(Math.max(1, Math.round((v / 100) * GRAPH_H))).rounded(0.5).bg(tone(v, CPU_WARN));
+          : div().w(BAR_W).h(Math.max(1, Math.round((v / 100) * GRAPH_H))).rounded(0.5).bg(tone(v));
       }));
     const meter = div().w(METER_W).h(6).flex_none().rounded_full().overflow_hidden().bg(t.input)
-      .child(div().h_full().w(Math.round(((s.mem ?? 0) / 100) * METER_W)).rounded_full().bg(tone(s.mem ?? 0, MEM_WARN)));
+      .child(div().h_full().w(Math.round(((s.mem ?? 0) / 100) * METER_W)).rounded_full().bg(tone(s.mem ?? 0)));
     // Sheprd's compact density: a 3px gauge filling from the bottom.
-    const gauge = (v, warn) => div().w(3).h(GRAPH_H).flex_none().flex().flex_col().justify_end()
+    const gauge = v => div().w(3).h(GRAPH_H).flex_none().flex().flex_col().justify_end()
       .rounded(1).overflow_hidden().bg(t.input)
-      .child(div().w_full().h(Math.max(1, Math.round(((v ?? 0) / 100) * GRAPH_H))).bg(tone(v ?? 0, warn)));
+      .child(div().w_full().h(Math.max(1, Math.round(((v ?? 0) / 100) * GRAPH_H))).bg(tone(v ?? 0)));
     return h_flex().pl(tight ? 8 : 21).gap(tight ? 6 : 10).items_center().overflow_hidden().text_size(11).text_color(t.muted)
       .child(h_flex().flex_none().gap(5).items_center().child("CPU")
         .when(graphs === "full", el => el.child(spark))
-        .when(graphs === "gauge", el => el.child(gauge(s.cpu, CPU_WARN)))
-        .child(share(s.cpu, CPU_WARN)))
+        .when(graphs === "gauge", el => el.child(gauge(s.cpu)))
+        .child(share(s.cpu)))
       .when(s.mem != null, el => el.child(h_flex().flex_none().gap(5).items_center().child("MEM")
         .when(graphs === "full", el => el.child(meter))
-        .when(graphs === "gauge", el => el.child(gauge(s.mem, MEM_WARN)))
-        .child(share(s.mem, MEM_WARN))));
+        .when(graphs === "gauge", el => el.child(gauge(s.mem)))
+        .child(share(s.mem))));
   }
 
   rebuilt(machine) {

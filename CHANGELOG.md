@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- In Spaces, CPU and memory usage both use the default text color below 70%, yellow from 70% to under 85%, and red at 85% and above.
+
 ## 0.14.2 - 2026-11-30
 
 - The bottom of the expanded Spaces list uses the same gap as the rows above it.
