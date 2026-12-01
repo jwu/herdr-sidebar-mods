@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-01
+
 - The sidebar now checks for updates every 6 hours.
 
 ## 0.15.0 - 2026-11-30
