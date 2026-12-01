@@ -1,4 +1,4 @@
-// The release check both panels share (mods/*/update.js): once a day, one toast
+// The release check both panels share (mods/*/update.js): every six hours, one toast
 // per version, a gear dot until the dialog is opened, quiet when offline.
 
 import test from "node:test";
@@ -7,7 +7,10 @@ import { readFileSync } from "node:fs";
 
 import { loadMod, uiState } from "./load-mod.mjs";
 
+const HOUR = 3600 * 1000;
+
 function setup(values = {}) {
+  let now = Date.now();
   const store = new Map(Object.entries(values));
   const toasts = [];
   const loaded = loadMod("sidebar-spaces", {
@@ -15,8 +18,10 @@ function setup(values = {}) {
     setShared: (key, value) => { store.set(key, value); },
     notify: (n) => { toasts.push(n); return "id"; },
   });
+  loaded.vm.Date = { now: () => now };
+  const advance = (ms) => { now += ms; };
   const module = (file) => loaded.vm.moduleImports.get(new URL(`../mods/sidebar-spaces/${file}`, import.meta.url).href);
-  return { store, toasts, update: module("update.js"), settings: module("settings.js") };
+  return { store, toasts, advance, update: module("update.js"), settings: module("settings.js") };
 }
 
 function feed(tag, { ok = true } = {}) {
@@ -43,8 +48,8 @@ test("newer compares numbers, not text", () => {
   assert.equal(update.newer("0.8.1", "0.8.2"), false);
 });
 
-test("a newer release is announced once, and asked for at most once a day", async () => {
-  const { store, toasts, update } = setup();
+test("a newer release is announced once, with automatic checks every six hours", async () => {
+  const { store, toasts, advance, update } = setup();
   const next = "v99.0.0";
   const gh = feed(next);
   let u = await update.checkForUpdate({ fetchImpl: gh.fetchImpl });
@@ -54,11 +59,16 @@ test("a newer release is announced once, and asked for at most once a day", asyn
   assert.equal(u.unseen, true);
   assert.equal(toasts.length, 1);
 
+  advance(6 * HOUR - 1);
   await update.checkForUpdate({ fetchImpl: gh.fetchImpl });
-  assert.equal(gh.calls.length, 1, "the day's answer is reused");
+  assert.equal(gh.calls.length, 1, "the answer is reused before six hours");
+
+  advance(1);
+  await update.checkForUpdate({ fetchImpl: gh.fetchImpl });
+  assert.equal(gh.calls.length, 2, "the next automatic check is due at six hours");
 
   u = await update.checkForUpdate({ force: true, fetchImpl: gh.fetchImpl });
-  assert.equal(gh.calls.length, 2, "Check now asks again");
+  assert.equal(gh.calls.length, 3, "Check now asks again");
   assert.equal(toasts.length, 1, "the same version is not toasted twice");
 
   update.markUpdateSeen();
@@ -75,19 +85,25 @@ test("the installed version or an older one is up to date", async () => {
   assert.equal(toasts.length, 0);
 });
 
-test("offline or a bad answer stays quiet and retries within the hour", async () => {
+test("offline or a bad answer stays quiet and can retry after one hour", async () => {
   for (const gh of [feed(new Error("offline")), feed("v9.9.9", { ok: false }), feed("nightly")]) {
-    const { store, toasts, update } = setup();
+    const { toasts, advance, update } = setup();
     const u = await update.checkForUpdate({ fetchImpl: gh.fetchImpl });
     assert.equal(u.available, false);
     assert.equal(toasts.length, 0);
-    const at = store.get(update.UPDATE_STATE).checkedAt;
-    assert.ok(Date.now() - at > 22 * 3600 * 1000, "the next check is due within an hour");
     assert.ok(u.error, "the reason is kept for the settings row");
+
+    advance(HOUR - 1);
+    await update.checkForUpdate({ fetchImpl: gh.fetchImpl });
+    assert.equal(gh.calls.length, 1);
+
+    advance(1);
+    await update.checkForUpdate({ fetchImpl: gh.fetchImpl });
+    assert.equal(gh.calls.length, 2);
   }
 });
 
-test("daily checks off: nothing is asked unless forced", async () => {
+test("automatic checks off: nothing is asked unless forced", async () => {
   const { update } = setup({ "sidebar.updates.check": false });
   const gh = feed("v99.0.0");
   await update.checkForUpdate({ fetchImpl: gh.fetchImpl });

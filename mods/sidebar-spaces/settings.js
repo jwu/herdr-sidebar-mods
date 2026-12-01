@@ -30,7 +30,7 @@ function updateRow(ui) {
     : u.error ? `Version ${u.current} · check failed (${u.error})`
     : u.checkedAt && u.latest ? `Version ${u.current} · up to date` : `Version ${u.current}`;
   const row = ui.row(label, u.available ? "accent" : !u.checking && u.error ? "ansi1" : null).id("setting-update")
-    .when(!u.available && !u.checking && Boolean(u.error), el => el.tooltip(`The last check failed: ${u.error}. It tries again within the hour.`));
+    .when(!u.available && !u.checking && Boolean(u.error), el => el.tooltip(`The last check failed: ${u.error}. Automatic checks can retry after an hour.`));
   if (u.available) {
     return row
       .child(ui.button("update-release", "Release", (_e, cx) => cx.open_url(u.url)))
@@ -72,8 +72,8 @@ const SECTIONS = [
     ui => ui.choices("Unread color", UNREAD_COLOR, UNREAD_COLORS),
   ] },
   { title: "Updates", rows: [
-    ui => ui.toggle("Check for updates daily", CHECK_UPDATES)
-      .tooltip("Asks GitHub for the latest release once a day. Nothing is downloaded or changed."),
+    ui => ui.toggle("Check for updates automatically", CHECK_UPDATES)
+      .tooltip("Asks GitHub for the latest release every 6 hours."),
     updateRow,
   ] },
 ];

@@ -1,6 +1,6 @@
 // Keep this file identical in both mod folders so each can be installed on its own.
 //
-// Tells the person when a newer release is out. At most once a day, one GET to
+// Tells the person when a newer release is out. Every six hours, one GET to
 // GitHub's public releases API: no token, nothing about the person. Either
 // panel asks; the answer lives in shared state, so the other panel, a restart
 // and the settings dialog all reuse it. Nothing is downloaded or changed: the
@@ -15,7 +15,7 @@ export const AGENT_PROMPT = `Update the Herdr Ultimate Sidebar mods (sidebar-spa
 
 export const CHECK_UPDATES = "sidebar.updates.check"; // false: only Check now asks GitHub
 export const UPDATE_STATE = "sidebar.updates"; // { latest, url, checkedAt, toasted, seen, error }
-const DAY = 24 * 3600 * 1000;
+const CHECK_INTERVAL = 6 * 3600 * 1000;
 const RETRY = 3600 * 1000;
 const RELEASE = /^v?\d+\.\d+\.\d+$/; // pre-releases are never offered
 
@@ -54,14 +54,14 @@ export function markUpdateSeen() {
   if (u.unseen) save({ seen: u.latest });
 }
 
-// Asks GitHub once a day while daily checks are on, or now when `force` (Check
-// now). Quiet on any failure (offline, rate limited): it tries again in an
-// hour. One toast per new version.
+// Asks GitHub every six hours with automatic checks on or immediately with
+// `force` (Check now). A failed check can retry after an hour. One toast per
+// new version.
 export async function checkForUpdate({ force = false, fetchImpl = globalThis.fetch } = {}) {
   if ((!force && shared(CHECK_UPDATES) === false) || typeof fetchImpl !== "function") return updateState();
   const s = state();
   const now = Date.now();
-  if (!force && now - (Number(s.checkedAt) || 0) < DAY) return updateState();
+  if (!force && now - (Number(s.checkedAt) || 0) < CHECK_INTERVAL) return updateState();
   // Saved before asking, so the other panel, opened at the same time, waits.
   save({ checkedAt: now, checking: now });
   let tag = null;
@@ -85,7 +85,7 @@ export async function checkForUpdate({ force = false, fetchImpl = globalThis.fet
     error = String(e?.message ?? e) || "network error";
   }
   if (!tag) {
-    save({ checkedAt: now - DAY + RETRY, checking: 0, error });
+    save({ checkedAt: now - CHECK_INTERVAL + RETRY, checking: 0, error });
     return updateState();
   }
   const toast = newer(tag, VERSION) && state().toasted !== tag;

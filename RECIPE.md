@@ -164,11 +164,11 @@ warning and opens the official machine-add dialog for the fix (core 0.1.21+).
   own copies.
 - `update.js` holds `VERSION` (the release workflow refuses a tag that
   differs). Either panel calls `checkForUpdate()` at start and hourly; it asks
-  `api.github.com/repos/jwu/herdr-sidebar-mods/releases/latest` at most once a
-  day (once an hour after a failure) and keeps `{latest, url, checkedAt,
+  `api.github.com/repos/jwu/herdr-sidebar-mods/releases/latest` at most once every six
+  hours (once an hour after a failure) and keeps `{latest, url, checkedAt,
   toasted, seen}` in shared `sidebar.updates`, so the panels share one answer.
   A newer `vX.Y.Z` toasts once per version and puts a red dot on the gear
-  until the gear is clicked. Settings → Updates has the daily-check toggle
+  until the gear is clicked. Settings → Updates has the automatic check toggle
   (`sidebar.updates.check`) and a row with Check now, or Release and Copy for
   agent. It never downloads or writes mod files.
 - The optional `pane-header` uses `main.js` for pane labels, status, and

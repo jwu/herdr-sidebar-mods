@@ -236,7 +236,7 @@ export default class Spaces extends View {
     // `git status` walks the whole tree, on another machine a process there:
     // only when its answer could have changed (see `due`).
     cx.timer.every(250, (cx) => { if (shown()) this.checkNew(cx); });
-    // A newer release: asked at most once a day, shared with the Agents panel.
+    // A newer release: checked every six hours, shared with the Agents panel.
     cx.spawn(() => checkForUpdate());
     cx.timer.every(3600 * 1000, (cx) => { if (shown()) cx.spawn(() => checkForUpdate()); });
   }
