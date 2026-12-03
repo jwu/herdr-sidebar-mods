@@ -14,18 +14,20 @@ cp -R mods/sidebar-spaces mods/sidebar-agents ~/.config/herdr-app/mods/
 herdr-app do layout.clone '{"name":"main","as":"sidebar"}'
 ```
 
-In `~/.config/herdr-app/layouts/sidebar.json`, change the `spaces` block’s `mod` to `sidebar-spaces` and the `agents` block’s `mod` to `sidebar-agents`. Keep the sidebar block’s `"id": "sidebar"`, then press `Ctrl+Shift+L` to switch to the layout.
+In `~/.config/herdr-app/layouts/sidebar.json`, replace the `spaces` block’s `content` with `{ "mod": "sidebar-spaces" }` and the `agents` block’s `content` with `{ "mod": "sidebar-agents" }`. Keep the sidebar block’s `"id": "sidebar"`.
+
+On Herdr App 0.1.19 and later, cloning the current `main` gives you the native tab style, where the active tab joins the terminal surface. To bring that style to an older personal setup, clone the current `main` under a fresh name and make the same two substitutions. Keep the `sheet-tabs` block and the pane frame from the new layout so they share the same surface.
 
 ### Optional pane header
 
-`pane-header` shows the program icon, pane name, short `hc` terminal ID, and working directory. On Herdr App 0.1.17 and later, names set with **Rename** take precedence. Click the ID to copy the full address, including the machine name for a remote terminal. For example, ask an agent to run `hc read t7 --lines 100` to see the pane’s recent output. A child terminal with a live parent also has a **Send back** button that parks the child.
+`pane-header` shows the program icon, pane name, short `hc` terminal ID, working directory, and Git branch. On Herdr App 0.1.17 and later, names set with **Rename** take precedence. Click the ID to copy the full address, including the machine name for a remote terminal. For example, ask an agent to run `hc read t7 --lines 100` to see the pane’s recent output. A child terminal with a live parent also has a **Send back** button that parks the child.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods
 cp -R mods/pane-header ~/.config/herdr-app/mods/
 ```
 
-In your personal layout, set `content.pane.header.content.mod` to `pane-header` on the block whose `content.tab` is `"active"`. If that header still references `pane-send-back` or `pane-title-bar`, change it to `pane-header`. If the block has no pane header, add this to its `content` object alongside `"tab": "active"`.
+In your personal layout, set `content.pane.header.content.mod` to `pane-header` on the block whose `content.tab` is `"active"`. On Herdr App 0.1.19 and later, keep or add `"program_background": true` inside `header` so the header follows the program’s background when Herdr provides one. If the block has no pane header, add this to its `content` object alongside `"tab": "active"`.
 
 ```json
 "pane": {
@@ -48,7 +50,7 @@ In your personal layout, set `content.pane.header.content.mod` to `pane-header` 
   <img src="docs/spaces.webp" alt="Spaces panel showing machine load, Git branches, child terminals, and listening ports" width="340">
 
 - **Agents**
-  - See agent status, working folder, and Git context in each row.
+  - See how many agents have panes in the Agents heading, and see status, working folder, and Git context in each row.
   - Sort and pin agents, and expand child sessions.
   - Mark an agent you looked at as unread to come back to it later.
   - See the number of blocked, finished, or unread agents on the macOS Dock badge.

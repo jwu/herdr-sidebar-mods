@@ -26,6 +26,38 @@ test("the pane title prefers a custom name and falls back after it is cleared", 
   assert.equal(title(), "Pi");
 });
 
+test("the pane header shows the branch and lets Herdr paint a program background", () => {
+  const pane = { pane: "p1", terminal: "t1", cwd: "/home/me/project", branch: "main" };
+  const header = { position: "bottom" };
+  const { createInstance, herdr } = loadMod("pane-header", {
+    panes: () => [pane],
+    props: () => ({ pane: pane.pane }),
+    home: () => "/home/me",
+    layout: () => ({ content: { tab: "active", pane: { header } } }),
+  });
+  const view = createInstance();
+  view.init();
+
+  const legacy = uiState(view.render());
+  assert.ok(legacy.calls.some(([method, value]) => method === "bg" && value === herdr.theme().background));
+  assert.ok(legacy.calls.some(([method]) => method === "border_t"));
+  assert.ok(legacy.children.some(child => uiState(child)?.children.includes("~/project · main")));
+
+  header.program_background = true;
+  const normal = uiState(view.render());
+  assert.ok(normal.calls.some(([method]) => method === "bg"));
+  assert.ok(!normal.calls.some(([method]) => method === "border_t"));
+
+  for (const [background, foreground] of [["#ffffff", "#000000"], ["#000000", "#ffffff"]]) {
+    pane.program_background = background;
+    const themed = uiState(view.render());
+    assert.ok(!themed.calls.some(([method]) => method === "bg"));
+    assert.ok(themed.children.some(child => uiState(child)?.calls.some(
+      ([method, value]) => method === "text_color" && value === foreground,
+    )));
+  }
+});
+
 test("the pane header shows an agent marked unread until its next turn", () => {
   const pane = { pane: "p1", terminal: "t1", status: "done", program: { agent: true, name: "Pi" }, title: "Pi" };
   const term = { address: "t1", state: "live", status: "done", turn: 1 };

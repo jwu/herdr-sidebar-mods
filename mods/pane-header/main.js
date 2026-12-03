@@ -1,6 +1,6 @@
 // A pane's header, for layouts that frame their panes:
 //   { "tab": "active", "pane": { "header": { "content": { "mod": "pane-header" } } } }
-// Shows the program icon, pane name or terminal title, terminal ID, folder, and agent status.
+// Shows the program icon, pane name or terminal title, terminal ID, folder, branch, and agent status.
 // Buttons split, zoom, close, or send a child terminal back to its parent.
 // Props from the app: { pane, terminal }. Click the header to focus the pane.
 
@@ -49,6 +49,21 @@ function folder(cwd) {
   return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd;
 }
 
+// Herdr paints the program background behind the header. Match the contrast used by its tabs.
+function programInk(background) {
+  const rgb = [1, 3, 5].map(i => parseInt(background.slice(i, i + 2), 16));
+  const linear = rgb.map(channel => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  const light = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const ink = (light + 0.05) / 0.05 >= 1.05 / (light + 0.05) ? 0 : 255;
+  const mix = weight => "#" + rgb.map(channel =>
+    Math.round(channel + (ink - channel) * weight).toString(16).padStart(2, "0")
+  ).join("");
+  return { foreground: mix(1), dim: mix(0.78), hover: mix(0.12) };
+}
+
 export default class Pane extends View {
   init() { this.hovered = false; }
 
@@ -70,28 +85,34 @@ export default class Pane extends View {
       .child(svg(`mods/pane-header/${icon}.svg`).size(14));
   }
 
-  render(cx) {
-    const t = theme();
+  render() {
     const p = this.me();
     if (!p) return div();
-    const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
+    const base = theme();
+    const background = p.program_background;
+    const t = background ? { ...base, ...programInk(background) } : base;
+    const title = p.title && p.title !== p.terminal && !/^t\d+$/.test(p.title) ? p.title : null;
+    const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || title || p.program?.name || "shell";
     const pic = icon(p.program, 14, t.dim);
     const pane = p.pane;
     const all = p.terminal ? terminals() : [];
     const term = all.find(t => t.address === p.terminal);
     const st = unreadMarked(p.status, term) ? "unread" : p.status;
     const parent = term?.parent && all.find(t => t.address === term.parent);
-    const bottom = paneFrame(layout())?.header?.position === "bottom";
+    const header = paneFrame(layout())?.header;
+    const bottom = header?.position === "bottom";
+    const divider = !background && !header?.program_background;
+    const location = [folder(p.cwd), p.branch].filter(Boolean).join(" · ");
     return h_flex()
       .id(`pane-head-${pane}`)
       .size_full()
       .px(10)
       .gap(8)
       .items_center()
-      .bg(t.background)
-      .when(bottom, el => el.border_t(1))
-      .when(!bottom, el => el.border_b(1))
-      .border_color(t.border)
+      .when(!background, el => el.bg(t.background))
+      .when(divider, el => el.border_color(t.border)
+        .when(bottom, e => e.border_t(1))
+        .when(!bottom, e => e.border_b(1)))
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
@@ -106,7 +127,7 @@ export default class Pane extends View {
           cx.write_to_clipboard(p.terminal);
         })
         .child(p.terminal.split("/").at(-1))))
-      .child(div().flex_1().truncate().text_color(t.dim).child(folder(p.cwd)))
+      .child(div().flex_1().truncate().text_color(t.dim).child(location))
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))

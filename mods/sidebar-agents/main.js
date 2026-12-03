@@ -508,7 +508,8 @@ export default class Agents extends View {
     const focusAddress = focus?.shown ?? focus?.terminal ?? focus?.agent ?? null;
     const all = unreadStatuses(viewedTerminalStatuses(terminals(), focus?.shown), focusAddress);
     const unread = new Set(all.filter(term => term.status === "unread").map(term => term.address));
-    let list = agents().map(a => a.status === "idle" && unread.has(a.address) ? { ...a, status: "unread" } : a);
+    const reported = agents();
+    let list = reported.map(a => a.status === "idle" && unread.has(a.address) ? { ...a, status: "unread" } : a);
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     // `agents()` requires a pane. Use core reports for agents that have
     // neither a pane nor a row in an attached agent's tree.
@@ -885,7 +886,7 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+            .child(div().text_size(11.5).font_medium().text_color(t.dim).child(`Agents ${reported.length}`))
             .child(h_flex().items_center().gap(4)
               .children(this.terminalCopy.feedback(t, "ag-copied"))
               .when(!find(layout(), node => node.content?.mod === "sidebar-spaces"), el =>
