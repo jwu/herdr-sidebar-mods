@@ -210,6 +210,10 @@
     }
   ],
   "background": "chrome",
+  "theme": {
+    "light": "paper",
+    "dark": "one-half-dark"
+  },
   "divider": {
     "width": 1,
     "color": "border"

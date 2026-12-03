@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- The bundled layout now includes its One Half Dark theme and uses Herdr’s Paper theme in light mode. You can also install One Half Dark for an existing layout.
+
 ## 0.18.0 - 2026-12-03
 
 - Install the bundled `main-mine` layout on Herdr App 0.1.19 or later to get the custom sidebar and pane header with native tabs, the machine menu, and 8 px pane gaps.
