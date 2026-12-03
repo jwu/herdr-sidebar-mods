@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- Install the bundled `main-mine` layout on Herdr App 0.1.19 or later to get the custom sidebar and pane header with native tabs, the machine menu, and 8 px pane gaps.
+
 ## 0.17.0 - 2026-12-03
 
 - The Agents heading shows how many agents have panes, even when their groups are folded.

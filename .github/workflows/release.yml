@@ -34,7 +34,7 @@ jobs:
           } > notes.md
           name="herdr-ultimate-sidebar-$GITHUB_REF_NAME"
           mkdir -p "dist/$name"
-          cp -R mods README.md LICENSE CHANGELOG.md "dist/$name/"
+          cp -R mods layouts README.md LICENSE CHANGELOG.md "dist/$name/"
           tar -czf "$name.tar.gz" -C dist "$name"
           sha256sum "$name.tar.gz" > SHA256SUMS
       - name: Publish GitHub Release

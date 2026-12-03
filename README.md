@@ -40,6 +40,19 @@ In your personal layout, set `content.pane.header.content.mod` to `pane-header` 
 }
 ```
 
+### Ready-to-use layout
+
+The bundled `main-mine` layout requires Herdr App 0.1.19 or later and all three mods. It includes the native tabs and machine menu, a custom pane header, and 8 px gaps between panes and around the work area.
+
+```sh
+mkdir -p ~/.config/herdr-app/mods ~/.config/herdr-app/layouts
+cp -R mods/sidebar-spaces mods/sidebar-agents mods/pane-header ~/.config/herdr-app/mods/
+cp -n layouts/main-mine.json ~/.config/herdr-app/layouts/
+herdr-app do layout.switch '{"name":"main-mine"}'
+```
+
+`cp -n` keeps an existing `main-mine` layout. To try the bundled version alongside yours, copy it to a fresh filename in `layouts/` and switch to that name.
+
 ## Features
 
 - **Spaces**
