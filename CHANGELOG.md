@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-03
+
 - The Agents heading shows how many agents have panes, even when their groups are folded.
 - Pane headers show the current Git branch and use the program name when the terminal reports its ID as the title. On Herdr App 0.1.19 and later, the header can share the program’s background with the active tab.
 - The install guide shows how to keep Herdr 0.1.19’s native tab styling when switching to the custom sidebar.
