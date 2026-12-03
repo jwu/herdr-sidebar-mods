@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.16.1 - 2026-12-03
+
 - In Agents, the child-agent expand and collapse button highlights on hover, like the Copy ID and Pin buttons.
 - Expanding or collapsing a group or child-agent list no longer makes the Agents sidebar jump to the focused agent.
 
