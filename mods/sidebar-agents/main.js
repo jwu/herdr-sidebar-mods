@@ -108,6 +108,7 @@ export default class Agents extends View {
     this.terminalCopy = terminalCopy("sidebar-agents");
     this.scroll = ScrollHandle.new();
     this.activeAt = -1;
+    this.foldChanged = false;
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
@@ -622,6 +623,7 @@ export default class Agents extends View {
     const toggleChildren = (address, cx) => {
       cx.stop_propagation();
       this.openChildren.set(address, !childrenOpen(address));
+      this.foldChanged = true;
       cx.notify();
     };
     const withKids = (a, i) => {
@@ -649,6 +651,7 @@ export default class Agents extends View {
         .text_size(11)
         .text_color(open ? t.muted : (tone(t, top) ?? t.muted))
         .cursor_default()
+        .hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => toggleChildren(a.address, cx))
         .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none())
         .when(!open, el => el.child(String(subs.length)));
@@ -827,6 +830,7 @@ export default class Agents extends View {
         .hover((s) => s.text_color(t.foreground))
         .on_click((_e, cx) => {
           open ? this.folded.add(g.id) : this.folded.delete(g.id);
+          this.foldChanged = true;
           cx.notify();
         })
         .child(div().truncate().text_color(tone(t, g.status) ?? t.dim).child(g.label))
@@ -857,11 +861,12 @@ export default class Agents extends View {
     const rows = collapsed
       ? list.flatMap(withKids)
       : groups.flatMap(g => [indexed(header(g), null), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
-    if (navigated || this.activeAt !== this.revealedAt) {
-      this.revealed = active;
-      this.revealedAt = this.activeAt;
-      if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
-    }
+    // Folding can move the active row without changing focus.
+    const reveal = navigated || (!this.foldChanged && this.activeAt !== this.revealedAt);
+    this.foldChanged = false;
+    this.revealed = active;
+    this.revealedAt = this.activeAt;
+    if (reveal && this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
 
     return v_flex()
       .size_full()

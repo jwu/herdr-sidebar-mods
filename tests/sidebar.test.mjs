@@ -311,8 +311,13 @@ test("Sidebar display preferences affect both lists and preserve individual fold
   assert.equal(byId(agentRoot, "sub-t2"), undefined);
   assert.ok(byId(agentRoot, "sp-local"));
   uiState(byId(spaceRoot, "terminals-space-local")).handlers.on_click({}, { ...spaces.context, stop_propagation() {} });
-  const childToggle = uiState(byId(agentRoot, "fold-t1"));
-  assert.ok(childToggle.calls.every(([method]) => method !== "hover"), "the child toggle keeps its colors on hover");
+  const foldButton = byId(agentRoot, "fold-t1");
+  const childToggle = uiState(foldButton);
+  const [, hover] = childToggle.calls.find(([method]) => method === "hover");
+  const hoverStart = childToggle.calls.length;
+  hover(foldButton);
+  assert.deepEqual(childToggle.calls.slice(hoverStart), [["bg", agents.herdr.theme().hover]],
+    "hover highlights the child toggle and preserves its status color");
   childToggle.handlers.on_click({}, { ...agents.context, stop_propagation() {} });
   assert.ok(byId(render(spaces), "task-t2"));
   assert.ok(byId(render(agents), "sub-t2"));

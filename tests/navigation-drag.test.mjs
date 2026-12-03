@@ -61,6 +61,28 @@ test("Agents scrolls to the focused row, counts headers, and leaves manual scrol
   assert.deepEqual(p.instance.scroll.items, [1, 3, 3, 3]);
 });
 
+test("Agents keeps manual scroll when folding shifts the focused row", () => {
+  const p = agentsPanel();
+  p.data.terminals = [{ address: "t3", parent: "t1", state: "live", status: "idle" }];
+  p.data.focus = { terminal: "vps/t2" };
+  let root = p.render();
+  assert.deepEqual(p.instance.scroll.items, [4]);
+
+  for (const [id, activeAt] of [["fold-t1", 3], ["fold-t1", 4], ["sec-2", 2], ["sec-2", 4]]) {
+    uiState(byId(root, id)).handlers.on_click({}, { ...p.context, stop_propagation() {} });
+    root = p.render();
+    assert.equal(p.instance.activeAt, activeAt);
+    assert.deepEqual(p.instance.scroll.items, [4], id);
+    root = p.render();
+    assert.deepEqual(p.instance.scroll.items, [4], id);
+  }
+
+  uiState(byId(root, "fold-t1")).handlers.on_click({}, { ...p.context, stop_propagation() {} });
+  p.data.focus = { terminal: "t1" };
+  p.render();
+  assert.deepEqual(p.instance.scroll.items, [4, 1]);
+});
+
 test("Agents unfolds a newly focused group but respects folding the current group", () => {
   const p = agentsPanel();
   p.render();
