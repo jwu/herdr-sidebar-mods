@@ -1,5 +1,6 @@
 // Keep this file identical in both mod folders so each can be installed on its own.
 import { div, svg } from "gpui-kit";
+import { v_flex, Scrollbar } from "gpui-base";
 import { checking, exec, layout, notify, panes, run, setShared, shared, spaces, terminals, window } from "herdr";
 
 export function find(node, matches) {
@@ -64,10 +65,18 @@ export function segmentBudgets(lengths, available) {
   }
   return budgets;
 }
-// How far the bar's lane reaches in from the right edge (it is 6pt wide, drawn
-// 4.5pt in): header controls, selection boxes and empty rows stop exactly where
-// it starts, so nothing sits under it and nothing leaves a visible gap.
-export const SCROLL_GUTTER = 11;
+// The scrollbar sits 2 px from the edge and its idle thumb is 6 px wide.
+// A 10 px gutter leaves 2 px between the selection and the idle thumb.
+export const SCROLL_GUTTER = 10;
+
+export function sidebarScroll(id, list) {
+  // GPUI insets the thumb 4 px. Shift the track 2 px right to leave a
+  // 2 px gap, and clip the part of the track outside the list.
+  return v_flex().relative().flex_1().min_h(0).overflow_hidden()
+    .child(list.id(id).overflow_y_scroll())
+    .child(Scrollbar.vertical(id).absolute().top(0).bottom(0).right(-2).w(16)
+      .viewport_from_layout().mode("always"));
+}
 
 export const TREE_STROKE_WIDTH = 1.5;
 export const TREE_COLUMN_WIDTH = 13;

@@ -5,7 +5,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, checking, setBadge, nextCommand } from "herdr";
 import {
-  find, sidebarPx, narrow, shown, GLYPH, SEG_GAP, SCROLL_GUTTER, fit, segmentBudgets,
+  find, sidebarPx, narrow, shown, GLYPH, SEG_GAP, SCROLL_GUTTER, sidebarScroll, fit, segmentBudgets,
   TREE_STROKE_WIDTH, treeLines, machineOf, keepTerminal, viewedTerminalStatuses, mark, statusDot,
   COPY_SIZE, terminalCopy,
   unreadStatuses, markUnread, markRead, unreadColor,
@@ -904,7 +904,7 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(12).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).when(!collapsed, (el) => el.pl(8).pr(SCROLL_GUTTER)).overflow_y_scrollbar().mode("always")
+      .child(sidebarScroll("ag-list", v_flex().flex_1().min_h(0).when(!collapsed, (el) => el.pl(8).pr(SCROLL_GUTTER))
         .track_scroll(this.scroll)
         .on_size_change((size, cx) => {
           // Herdr can report the same viewport size again after a list update.
@@ -912,7 +912,7 @@ export default class Agents extends View {
           this.scrollSize = size;
           if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); }
         })
-        .children(rows))
+        .children(rows)))
       .when(collapsed, (el) =>
         el.child(
           h_flex()

@@ -144,6 +144,7 @@ function gpuiBaseMocks() {
     v_flex: () => makeChain(),
     h_flex: () => makeChain(),
     scrollHandles,
+    Scrollbar: { vertical: (id) => makeChain().id(`${id}-scrollbar`) },
     ScrollHandle: { new() {
       const handle = { items: [], scroll_to_item(index) { this.items.push(index); } };
       scrollHandles.push(handle);
@@ -335,6 +336,7 @@ export function loadMod(name, herdrOverrides = {}, storage = {}) {
     image: gpui.image,
     v_flex: gpuiBase.v_flex,
     h_flex: gpuiBase.h_flex,
+    Scrollbar: gpuiBase.Scrollbar,
     ScrollHandle: gpuiBase.ScrollHandle,
   };
   // Delegating wrappers keep the import bindings live when a test swaps a mock.

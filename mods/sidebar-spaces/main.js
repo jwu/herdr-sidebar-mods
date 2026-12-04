@@ -8,7 +8,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, machines, panes, terminals, focused, run, openOverlay, props, exec, hc, appHome, theme, shared, setShared, watchFolder, window, nextCommand, checking, notify } from "herdr";
 import {
-  sidebarPx, narrow, shown, GLYPH, SEG_GAP, SCROLL_GUTTER, fit, segmentBudgets,
+  sidebarPx, narrow, shown, GLYPH, SEG_GAP, SCROLL_GUTTER, sidebarScroll, fit, segmentBudgets,
   TREE_STROKE_WIDTH, treeLines, machineOf, keepTerminal, viewedTerminalStatuses, unreadStatuses, unreadColor, mark,
   terminalCopy,
   MACHINE_STATUS_DOT, SHOW_USAGE, SHOW_PORTS, SHOW_CUP, EXPAND_TERMINALS, SHOW_CHILD_TERMINAL_IDS,
@@ -1306,7 +1306,7 @@ export default class Spaces extends View {
             .child(settingsButton(t, openSettings)))
           .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover))
             .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14)))))
-      .child(this.followDrag(v_flex()).flex_1().min_h(0).pb(collapsed ? 14 : 0).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      .child(sidebarScroll("spaces-list", this.followDrag(v_flex()).flex_1().min_h(0).pb(collapsed ? 14 : 0).track_scroll(this.scroll)
         .when(Boolean(this.machinePress?.dragging || this.spacePress?.dragging), el => el.cursor_grabbing())
         .on_size_change((size, cx) => {
           // Herdr can report the same viewport size again after a list update.
@@ -1316,7 +1316,7 @@ export default class Spaces extends View {
         })
         .on_mouse_up("left", (_e, cx) => this.cancelDrag(cx))
         .children(list)
-        .when(!collapsed, el => el.child(div().h(1).flex_none())));
+        .when(!collapsed, el => el.child(div().h(1).flex_none()))));
   }
 
   pressSpace(w, position, cx) {

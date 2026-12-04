@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- The Spaces and Agents scrollbars sit 2 pixels from the sidebar’s right edge, with a 2-pixel gap between the selection highlight and the resting scrollbar thumb.
+
 ## 0.19.0 - 2026-12-03
 
 - The bundled layout now includes its One Half Dark theme and uses Herdr’s Paper theme in light mode. You can also install One Half Dark for an existing layout.
