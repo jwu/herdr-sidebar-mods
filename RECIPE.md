@@ -58,8 +58,8 @@ worktree counts every 15s for the current space and the agent being viewed,
 and every 60s for other spaces. Spaces can refresh counts sooner when a command ends.
 Each command runs over `exec` on the agent's own machine. Sub-agent
 rows are 26px, indented under tree lines. The selected agent row is the same
-magenta at 20%. When the current layout has no `sidebar-spaces` block, a
-gear beside the sort button opens Sidebar Settings from Agents.
+magenta at 20%. When the current layout has no `sidebar-spaces` block, the
+sliders icon beside the sort button opens Sidebar Settings from Agents.
 
 Under a space row, when any of its terminals is listening, sits its ports line:
 18px tall, 10.5px type in the theme's blue, indented to where the space's
@@ -160,15 +160,15 @@ warning and opens the official machine-add dialog for the fix (core 0.1.21+).
   palette entries. `keep.svg` supplies the keep-as-tab icon.
 - Both sidebar folders carry identical copies of `shared.js` for the Git
   cache, row helpers, and settings keys, `settings.js` for the settings
-  dialog and gear, and `update.js` for the release check. Each panel loads its
+  dialog and its button, and `update.js` for the release check. Each panel loads its
   own copies.
 - `update.js` holds `VERSION` (the release workflow refuses a tag that
   differs). Either panel calls `checkForUpdate()` at start and hourly; it asks
   `api.github.com/repos/jwu/herdr-sidebar-mods/releases/latest` at most once every six
   hours (once an hour after a failure) and keeps `{latest, url, checkedAt,
   toasted, seen}` in shared `sidebar.updates`, so the panels share one answer.
-  A newer `vX.Y.Z` toasts once per version and puts a red dot on the gear
-  until the gear is clicked. Settings → Updates has the automatic check toggle
+  A newer `vX.Y.Z` toasts once per version and puts a red dot on the Sidebar Settings button
+  until the button is clicked. Settings → Updates has the automatic check toggle
   (`sidebar.updates.check`) and a row with Check now, or Release and Copy for
   agent. It never downloads or writes mod files.
 - The optional `pane-header` uses `main.js` for pane labels, status, and

@@ -9,14 +9,14 @@ import {
 } from "./shared.js";
 import { AGENT_PROMPT, CHECK_UPDATES, checkForUpdate, markUpdateSeen, updateState } from "./update.js";
 
-// A dot on the gear marks a release the person has not seen in the dialog yet.
-export function settingsButton(t, openSettings, cursorStyle = "cursor_pointer") {
+// A dot on the settings button marks a release the person has not seen in the dialog yet.
+export function settingsButton(t, openSettings, mod, cursorStyle = "cursor_pointer") {
   const update = updateState();
   return div().id("sidebar-settings").relative().size(26).flex_none().flex().items_center().justify_center()
     .rounded(6)[cursorStyle]().hover(s => s.bg(t.hover))
     .tooltip(update.unseen ? `Sidebar settings: ${update.latest} is available` : "Sidebar settings")
     .on_click((event, cx) => { markUpdateSeen(); openSettings(event, cx); })
-    .child(svg("mods/workspace-chrome/settings.svg").size(14))
+    .child(svg(`mods/${mod}/sliders.svg`).size(14))
     .when(update.unseen, el => el.child(div().id("sidebar-update-dot").absolute().top(4).right(4)
       .size(6).rounded_full().bg(t.ansi1)));
 }

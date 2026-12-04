@@ -112,19 +112,20 @@ test("automatic checks off: nothing is asked unless forced", async () => {
   assert.equal(gh.calls.length, 1);
 });
 
-test("the gear shows a dot for an unseen release, and opening it clears the dot", async () => {
+test("the settings button shows a dot for an unseen release, and opening it clears the dot", async () => {
   const { update, settings } = setup();
   const theme = { hover: "#333", accent: "#00f" };
+  const buttonFor = (open) => settings.settingsButton(theme, open, "sidebar-spaces");
   const dot = (button) => uiState(button).children.some((c) => uiState(c)?.id === "sidebar-update-dot");
-  assert.equal(dot(settings.settingsButton(theme, () => {})), false);
+  assert.equal(dot(buttonFor(() => {})), false);
 
   await update.checkForUpdate({ fetchImpl: feed("v99.0.0").fetchImpl });
   let opened = 0;
-  const button = settings.settingsButton(theme, () => opened++);
+  const button = buttonFor(() => opened++);
   assert.equal(dot(button), true);
   uiState(button).handlers.on_click({}, {});
   assert.equal(opened, 1);
-  assert.equal(dot(settings.settingsButton(theme, () => {})), false);
+  assert.equal(dot(buttonFor(() => {})), false);
 });
 
 test("the release workflow refuses a tag that differs from VERSION", () => {

@@ -890,7 +890,7 @@ export default class Agents extends View {
             .child(h_flex().items_center().gap(4)
               .children(this.terminalCopy.feedback(t, "ag-copied"))
               .when(!find(layout(), node => node.content?.mod === "sidebar-spaces"), el =>
-                el.child(settingsButton(t, openSettings, "cursor_default")))
+                el.child(settingsButton(t, openSettings, "sidebar-agents", "cursor_default")))
               .child(div()
                 .id("ag-sort")
                 .text_size(11)

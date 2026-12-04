@@ -1303,7 +1303,7 @@ export default class Spaces extends View {
         .when(!collapsed, el => el.child("Spaces"))
         .child(h_flex().items_center()
           .when(!collapsed, el => el.children(this.terminalCopy.feedback(t, "space-copied"))
-            .child(settingsButton(t, openSettings)))
+            .child(settingsButton(t, openSettings, "sidebar-spaces")))
           .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover))
             .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14)))))
       .child(sidebarScroll("spaces-list", this.followDrag(v_flex()).flex_1().min_h(0).pb(collapsed ? 14 : 0).track_scroll(this.scroll)
