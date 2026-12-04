@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.19.2 - 2026-12-04
+
 - Sidebar Settings uses a sliders icon to distinguish it from Herdr Settings.
 
 ## 0.19.1 - 2026-12-04
