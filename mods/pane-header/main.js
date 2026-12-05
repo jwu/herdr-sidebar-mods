@@ -1,6 +1,6 @@
 // A pane's header, for layouts that frame their panes:
 //   { "tab": "active", "pane": { "header": { "content": { "mod": "pane-header" } } } }
-// Shows the program icon, pane name or terminal title, terminal ID, folder, branch, and agent status.
+// Shows the program icon, pane name or terminal title, terminal ID, folder, and agent status.
 // Buttons split, zoom, close, or send a child terminal back to its parent.
 // Props from the app: { pane, terminal }. Click the header to focus the pane.
 
@@ -102,7 +102,6 @@ export default class Pane extends View {
     const header = paneFrame(layout())?.header;
     const bottom = header?.position === "bottom";
     const divider = !background && !header?.program_background;
-    const location = [folder(p.cwd), p.branch].filter(Boolean).join(" · ");
     return h_flex()
       .id(`pane-head-${pane}`)
       .size_full()
@@ -127,7 +126,7 @@ export default class Pane extends View {
           cx.write_to_clipboard(p.terminal);
         })
         .child(p.terminal.split("/").at(-1))))
-      .child(div().flex_1().truncate().text_color(t.dim).child(location))
+      .child(div().flex_1().truncate().text_color(t.dim).child(folder(p.cwd)))
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))

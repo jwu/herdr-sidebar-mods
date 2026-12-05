@@ -20,7 +20,7 @@ On Herdr App 0.1.19 and later, cloning the current `main` gives you the native t
 
 ### Optional pane header
 
-`pane-header` shows the program icon, pane name, short `hc` terminal ID, working directory, and Git branch. On Herdr App 0.1.17 and later, names set with **Rename** take precedence. Click the ID to copy the full address, including the machine name for a remote terminal. For example, ask an agent to run `hc read t7 --lines 100` to see the pane’s recent output. A child terminal with a live parent also has a **Send back** button that parks the child.
+`pane-header` shows the program icon, pane name, short `hc` terminal ID, and working directory. On Herdr App 0.1.17 and later, names set with **Rename** take precedence. Click the ID to copy the full address, including the machine name for a remote terminal. For example, ask an agent to run `hc read t7 --lines 100` to see the pane’s recent output. A child terminal with a live parent also has a **Send back** button that parks the child.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods

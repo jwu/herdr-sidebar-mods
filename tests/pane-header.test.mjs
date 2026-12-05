@@ -26,7 +26,7 @@ test("the pane title prefers a custom name and falls back after it is cleared", 
   assert.equal(title(), "Pi");
 });
 
-test("the pane header shows the branch and lets Herdr paint a program background", () => {
+test("the pane header shows the folder alone and lets Herdr paint a program background", () => {
   const pane = { pane: "p1", terminal: "t1", cwd: "/home/me/project", branch: "main" };
   const header = { position: "bottom" };
   const { createInstance, herdr } = loadMod("pane-header", {
@@ -41,7 +41,7 @@ test("the pane header shows the branch and lets Herdr paint a program background
   const legacy = uiState(view.render());
   assert.ok(legacy.calls.some(([method, value]) => method === "bg" && value === herdr.theme().background));
   assert.ok(legacy.calls.some(([method]) => method === "border_t"));
-  assert.ok(legacy.children.some(child => uiState(child)?.children.includes("~/project · main")));
+  assert.ok(legacy.children.some(child => uiState(child)?.children.includes("~/project")));
 
   header.program_background = true;
   const normal = uiState(view.render());
