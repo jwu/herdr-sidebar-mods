@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-05
+
 - Pane headers show the working directory without the Git branch.
 
 ## 0.19.2 - 2026-12-04
