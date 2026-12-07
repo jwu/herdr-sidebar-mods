@@ -42,17 +42,17 @@ In your personal layout, set `content.pane.header.content.mod` to `pane-header` 
 
 ### Ready-to-use layout
 
-The bundled `main-mine` layout requires Herdr App 0.1.19 or later and all three mods. It includes the native tabs and machine menu, a custom pane header, and 8 px gaps between panes and around the work area. It defaults to One Half Dark in dark mode and Herdr’s Paper theme in light mode.
+The bundled `main-mine` layout requires Herdr App 0.1.19 or later and the four mods below. It includes a custom tab bar and pane header, the native machine menu, and 8 px gaps between panes and around the work area. It defaults to One Half Dark in dark mode and Herdr’s Paper theme in light mode.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods ~/.config/herdr-app/layouts ~/.config/herdr-app/themes
-cp -R mods/sidebar-spaces mods/sidebar-agents mods/pane-header ~/.config/herdr-app/mods/
+cp -R mods/sidebar-spaces mods/sidebar-agents mods/pane-header mods/sheet-tabs-mine ~/.config/herdr-app/mods/
 cp -n themes/one-half-dark.json ~/.config/herdr-app/themes/
 cp -n layouts/main-mine.json ~/.config/herdr-app/layouts/
 herdr-app do layout.switch '{"name":"main-mine"}'
 ```
 
-`cp -n` keeps an existing layout or theme with the same name. To try the bundled layout alongside yours, copy it to a fresh filename in `layouts/` and switch to that name. To use One Half Dark with an existing layout, copy the theme file and select `one-half-dark` in Herdr’s theme picker.
+`cp -n` keeps an existing layout or theme with the same name. To try the updated bundled layout alongside yours, copy it to a fresh filename in `layouts/` and switch to that name. To use One Half Dark with an existing layout, copy the theme file and select `one-half-dark` in Herdr’s theme picker.
 
 ## Features
 
@@ -87,4 +87,4 @@ herdr-app do layout.switch '{"name":"main-mine"}'
 
 ## License
 
-[Apache-2.0](LICENSE). Based on Herdr’s bundled Spaces, Agents, and pane header mods. The bundled theme adapts [One Half](https://github.com/sonph/onehalf), which is [MIT licensed](themes/one-half.LICENSE.txt).
+[Apache-2.0](LICENSE). Based on Herdr’s bundled Spaces, Agents, pane header, and tab bar mods. The tab bar adapts `sheet-tabs` from [Herdr App 0.1.20](https://github.com/herdrdev/herdr-app/tree/v0.1.20/defaults/mods/sheet-tabs). The bundled theme adapts [One Half](https://github.com/sonph/onehalf), which is [MIT licensed](themes/one-half.LICENSE.txt).

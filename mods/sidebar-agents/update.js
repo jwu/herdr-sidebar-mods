@@ -11,7 +11,7 @@ import { notify, setShared, shared } from "herdr";
 export const VERSION = "0.20.0";
 export const REPO = "jwu/herdr-sidebar-mods";
 export const RELEASES = `https://github.com/${REPO}/releases`;
-export const AGENT_PROMPT = `Update the Herdr Ultimate Sidebar mods (sidebar-spaces, sidebar-agents, and pane-header if installed) in ~/.config/herdr-app/mods from github.com/${REPO} to its latest release.`;
+export const AGENT_PROMPT = `Update the Herdr Ultimate Sidebar mods (sidebar-spaces, sidebar-agents, pane-header, and sheet-tabs-mine, as installed) in ~/.config/herdr-app/mods from github.com/${REPO} to its latest release.`;
 
 export const CHECK_UPDATES = "sidebar.updates.check"; // false: only Check now asks GitHub
 export const UPDATE_STATE = "sidebar.updates"; // { latest, url, checkedAt, toasted, seen, error }

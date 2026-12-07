@@ -87,7 +87,7 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "sheet-tabs"
+            "mod": "sheet-tabs-mine"
           }
         },
         {
@@ -110,15 +110,6 @@
               "type": "row",
               "background": "chrome",
               "gap": 8,
-              "corners": {
-                "radii": [
-                  11,
-                  11,
-                  11,
-                  11
-                ],
-                "outside": "chrome"
-              },
               "children": [
                 {
                   "id": "main",
@@ -137,7 +128,10 @@
                         "width": 1,
                         "color": "accent"
                       },
-                      "radius": 10,
+                      "corners": {
+                        "radii": [10, 10, 10, 10],
+                        "outside": "chrome"
+                      },
                       "lone": true,
                       "header": {
                         "content": {
