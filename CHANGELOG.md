@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.20.1 - 2026-12-07
+
 - Pane headers in `main-mine` follow the rounded pane border without a square background showing through at the corners.
 - The selected tab and its lower curves change color together on hover.
 - Hovering over the first tab no longer leaves a notch above the pane’s top-left corner.
