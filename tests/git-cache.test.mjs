@@ -42,7 +42,7 @@ const info = (over = {}) => ({
 });
 
 // A record as the store keeps it.
-const record = (over = {}) => ({ at: now(), refsAt: now(), dirtyAt: now(), info: info(), unsure: false, ...over });
+const record = (over = {}) => ({ at: now(), refsAt: now(), dirtyAt: now(), info: info(), unsure: false, tree: keyOf(null, "/repo"), ...over });
 
 // Answers the way Git does, per place: each test overrides what it cares about.
 // The first walk is two rev-parse runs and a status; later walks use status.
@@ -83,6 +83,25 @@ async function refreshSpaces(p, keys) {
   await p.context.tasks.at(-1).promise;
 }
 
+const SHOW_CHANGES = "sidebar.git.showChanges";
+const statusCalls = git => git.calls.filter(line => line.includes(" status "));
+const localSpace = (cwd = "/repo") => ({ id: "s1", folder: cwd, tabs: [{ id: "t1" }] });
+
+function clockFor(p) {
+  let time = now();
+  p.vm.Date = { now: () => time };
+  return { now: () => time, set: t => { time = t; }, advance: ms => { time += ms; } };
+}
+
+async function poll(p) {
+  const first = p.context.tasks.length;
+  if (p.Class.name === "Agents") p.instance.refreshGit(p.context);
+  else p.instance.checkNew(p.context);
+  if (p.context.tasks.length > first && (p.instance.gitBusy || p.instance.refreshing)) {
+    await p.context.tasks.at(-1).promise;
+  }
+}
+
 for (const file of ["shared.js", "settings.js", "update.js"]) {
   test(`both mods carry the same ${file} file`, () => {
     const source = name => readFileSync(new URL(`../mods/${name}/${file}`, import.meta.url));
@@ -117,6 +136,224 @@ test("a place one panel looked at shows in the other without asking Git", async 
   assert.equal(agentCalls, 0, "a fresh answer in shared state is the answer");
   assert.equal(agents.instance.git[key].branch, "feature");
   assert.equal(agents.instance.gitAt[key], store.places()[key].at);
+});
+
+for (const { title, other, sameTree } of [
+  { title: "the same place", other: "/repo/src", sameTree: true },
+  { title: "two subdirectories of a worktree", other: "/repo/test", sameTree: true },
+  { title: "different linked worktrees", other: "/linked", sameTree: false },
+]) {
+  test(`concurrent Spaces and Agents checks for ${title}`, async () => {
+    const store = sharedStore();
+    const a = "/repo/src";
+    const key = keyOf(null, a);
+    const otherKey = keyOf(null, other);
+    const git = responds(Object.fromEntries([a, other].map(cwd => [cwd, {
+      top: { code: 0, stdout: cwd === "/linked" ? "/linked\n" : "/repo\n" },
+      common: { code: 0, stdout: "/project/.bare\n" },
+      status: { code: 0, stdout: cwd === "/linked" ? "# branch.head linked\n" : "# branch.head main\n? work\n" },
+    }])));
+    const gate = makeDeferred();
+    const spaces = panel("sidebar-spaces", store, {
+      spaces: () => [localSpace(a)],
+      exec: async (cmd, args, opts) => {
+        const result = await git.exec(cmd, args, opts);
+        if (args.includes("status")) await gate.promise;
+        return result;
+      },
+    });
+    const agents = spaces.loadSibling("sidebar-agents");
+    agents.instance = agents.createInstance({ places: () => [[otherKey, { cwd: other }]] });
+    const both = Promise.all([poll(spaces), poll(agents)]);
+    await waitFor(() => statusCalls(git).length >= 1);
+    await flushTurns(1);
+    gate.resolve();
+    await both;
+    assert.equal(statusCalls(git).length, sameTree ? 1 : 2);
+    assert.equal(git.calls.filter(line => line.includes("--show-toplevel")).length, key === otherKey ? 1 : 2);
+    assert.equal(spaces.instance.git[key].dirty, 1);
+    assert.equal(agents.instance.git[otherKey].dirty, sameTree ? 1 : 0);
+    assert.equal(store.places()[otherKey].info.branch, sameTree ? "main" : "linked");
+    assert.equal(store.writes.length, key === otherKey ? 1 : 2);
+  });
+}
+
+test("a full walk waits for an active refs read of the same worktree", async () => {
+  const store = sharedStore();
+  const key = keyOf(null, "/repo");
+  store.seed({ [key]: record({ dirtyAt: now() - 61000 }) });
+  const git = responds();
+  const gate = makeDeferred();
+  const spaces = panel("sidebar-spaces", store, {
+    exec: async (cmd, args, opts) => {
+      const result = await git.exec(cmd, args, opts);
+      if (args.includes("symbolic-ref")) await gate.promise;
+      return result;
+    },
+  });
+  const agents = spaces.loadSibling("sidebar-agents");
+  agents.instance = agents.createInstance({ places: () => [[key, { cwd: "/repo" }]] });
+  const refs = refreshSpaces(spaces, [key]);
+  await waitFor(() => git.calls.includes("symbolic-ref -q HEAD"));
+  const walk = poll(agents);
+  await flushTurns(1);
+  assert.equal(statusCalls(git).length, 0);
+  gate.resolve();
+  await Promise.all([refs, walk]);
+  assert.equal(statusCalls(git).length, 1);
+});
+
+for (const name of ["sidebar-spaces", "sidebar-agents"]) {
+  test(`${name}: disabling change counts skips status on discovery and fallback ticks`, async () => {
+    const store = sharedStore();
+    store.values.set(SHOW_CHANGES, false);
+    const git = responds({ "/repo": {
+      ref: { code: 0, stdout: "refs/heads/topic\n" },
+      counts: { code: 0, stdout: "2\t1\n" },
+      status: { code: 0, stdout: "# branch.head topic\n? work\n" },
+    } });
+    const key = keyOf(null, "/repo");
+    const places = () => [[key, { cwd: "/repo" }]];
+    const p = panel(name, store, { exec: git.exec, spaces: () => [localSpace()], window: () => ({ active: true }) }, { places });
+    const clock = clockFor(p);
+    await poll(p);
+    assert.deepEqual({ ...p.instance.git[key] }, info({ branch: "topic", ahead: 2, behind: 1 }));
+    assert.equal(store.places()[key].dirtyAt, 0);
+    assert.equal(statusCalls(git).length, 0);
+    assert.equal(git.calls.length, 5, "repo identity and refs are both discovered");
+
+    clock.advance(61000);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 0);
+    assert.equal(git.calls.length, 8, "periodic refs stay current");
+    store.values.set(SHOW_CHANGES, true);
+    clock.advance(1);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 1);
+    assert.equal(store.places()[key].info.dirty, 1);
+  });
+
+  test(`${name}: a timed-out walk waits while the refs are still read every half minute`, async () => {
+    const store = sharedStore();
+    const git = responds();
+    const key = keyOf(null, "/repo");
+    store.seed({ [key]: record({ dirtyAt: now() - 61000 }) });
+    let timeout = true;
+    const p = panel(name, store, {
+      spaces: () => [localSpace()], window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        const result = await git.exec(cmd, args, opts);
+        if (args.includes("status") && timeout) {
+          clock.advance(20000);
+          throw new Error("timed out");
+        }
+        return result;
+      },
+    }, { places: () => [[key, { cwd: "/repo" }]] });
+    const clock = clockFor(p);
+    const refsCalls = () => git.calls.filter(line => line === "symbolic-ref -q HEAD").length;
+    await poll(p);
+    clock.advance(30001);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 2);
+    assert.equal(store.places()[key].failures, 2);
+    clock.advance(30001);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 2, "the second failure waits a minute");
+    assert.equal(refsCalls(), 1, "the refs do not wait");
+    assert.equal(store.places()[key].failures, 2, "a refs read keeps the walk's backoff");
+    timeout = false;
+    clock.advance(30001);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 3);
+    assert.equal(store.places()[key].failures, 0);
+  });
+
+  test(`${name}: failures retry after 30s, then double to 10m and reset on recovery`, async () => {
+    const store = sharedStore();
+    const git = responds();
+    const key = keyOf(null, "/repo");
+    let failing = true;
+    const p = panel(name, store, {
+      spaces: () => [localSpace()], window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        const result = await git.exec(cmd, args, opts);
+        return failing && args.includes("status") ? { code: 255, stdout: "", stderr: "connection closed" } : result;
+      },
+    }, { places: () => [[key, { cwd: "/repo" }]] });
+    const clock = clockFor(p);
+    await poll(p);
+    const waits = [30000, 60000, 120000, 240000, 480000, 600000, 600000];
+    for (const [i, delay] of waits.entries()) {
+      const record = store.places()[key];
+      assert.equal(record.unsure, true);
+      assert.equal(record.failures, i + 1);
+      assert.equal(statusCalls(git).length, i + 1);
+      clock.set(record.at + delay - 1);
+      await poll(p);
+      assert.equal(statusCalls(git).length, i + 1);
+      if (i === waits.length - 1) failing = false;
+      clock.advance(1);
+      await poll(p);
+      assert.equal(statusCalls(git).length, i + 2);
+    }
+    assert.equal(store.places()[key].failures, 0);
+    assert.equal(store.places()[key].unsure, false);
+    failing = true;
+    clock.advance(61000);
+    await poll(p);
+    assert.equal(store.places()[key].failures, 1);
+  });
+}
+
+test("Spaces reads only the refs on busy-to-idle while a failed walk waits", async () => {
+  const store = sharedStore();
+  const git = responds({ "/repo": { status: { code: 128, stdout: "", stderr: "fatal: Unable to create '/repo/.git/index.lock'" } } });
+  const key = keyOf(null, "/repo");
+  const pane = { pane: "p1", tab: "t1", cwd: "/repo", terminal: "term", program: { shell: true }, status: "working" };
+  const p = panel("sidebar-spaces", store, { spaces: () => [localSpace()], panes: () => [pane], exec: git.exec });
+  const clock = clockFor(p);
+  await poll(p);
+  assert.equal(statusCalls(git).length, 1);
+  clock.advance(1000);
+  pane.status = "idle";
+  await poll(p);
+  assert.equal(statusCalls(git).length, 1);
+  assert.ok(git.calls.includes("symbolic-ref -q HEAD"));
+  assert.equal(p.instance.git[key].branch, "main", "the refs answer while the walk waits");
+
+  pane.status = "working";
+  await poll(p);
+  clock.advance(29000);
+  pane.status = "idle";
+  await poll(p);
+  assert.equal(statusCalls(git).length, 2);
+});
+
+test("a .git watch ignores batches of fsmonitor cookies and refreshes on index and HEAD", async () => {
+  const watches = [];
+  const { Class, context } = loadMod("sidebar-spaces", {
+    watchFolder: () => {
+      const gate = makeDeferred();
+      watches.push(gate);
+      return gate.promise;
+    },
+  });
+  const inst = makeInstance(Class);
+  const key = keyOf(null, "/repo");
+  inst.git[key] = info();
+  const refreshed = [];
+  inst.refreshGit = keys => refreshed.push([...keys]);
+  inst.watch("/repo/.git", context);
+  watches[0].resolve(["fsmonitor--daemon/cookies/token", "/repo/.git/.watchman-cookie-123"]);
+  await waitFor(() => watches.length === 2);
+  assert.deepEqual(refreshed, []);
+  assert.equal(inst.gitForced.size, 0);
+  watches[1].resolve(["index", ".watchman-cookie-456"]);
+  await waitFor(() => watches.length === 3);
+  watches[2].resolve(["HEAD"]);
+  await waitFor(() => watches.length === 4);
+  assert.deepEqual(refreshed, [[key], [key]]);
 });
 
 test("both panels name worktrees from a hidden bare repo after its project", async () => {
@@ -201,7 +438,7 @@ test("between walks only the refs are read, and the worktree's counts stay", asy
   const key = keyOf(null, "/repo");
   const taken = now();
   const cached = info({ branch: "old", dirty: 3, conflicts: 1, upstream: "origin/old" });
-  store.seed({ [key]: { at: taken, refsAt: taken - 40000, dirtyAt: taken - 5000, info: cached, unsure: false } });
+  store.seed({ [key]: { at: taken, refsAt: taken - 40000, dirtyAt: taken - 5000, info: cached, unsure: false, tree: key } });
 
   const git = responds({ "/repo": { counts: { code: 0, stdout: "2\t1\n", stderr: "" } } });
   const spaces = panel("sidebar-spaces", store, { exec: git.exec });
@@ -294,7 +531,7 @@ test("a second worktree walk uses only status and keeps the repo identity", asyn
   git.calls.length = 0;
   spaces.instance.gitWalk.add(key);
   await refreshSpaces(spaces, [key]);
-  assert.deepEqual(git.calls, ["--no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch"]);
+  assert.deepEqual(git.calls, ["--no-optional-locks status --porcelain=v2 --branch"]);
   assert.deepEqual({ ...store.places()[key].info }, info({ name, repo, linked, branch: "feature", upstream: null, dirty: 1 }));
 });
 
@@ -307,9 +544,10 @@ test("a folder that left git clears its answer, and a transient status failure k
   const spaces = panel("sidebar-spaces", store, { exec: git.exec });
   spaces.instance.git[key] = info();
   spaces.instance.checked[key] = 1;
+  spaces.instance.gitRecords[key] = { at: 1, refsAt: 1, dirtyAt: 1, info: info(), unsure: false, tree: key };
   spaces.instance.gitWalk.add(key); // the walk, as a slow check would take
   await refreshSpaces(spaces, [key]);
-  assert.deepEqual(git.calls, ["--no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch"]);
+  assert.deepEqual(git.calls, ["--no-optional-locks status --porcelain=v2 --branch"]);
   assert.equal(spaces.instance.git[key], null);
   assert.equal(spaces.instance.unsure.has(key), false);
   assert.equal(store.places()[key].info, null);
@@ -613,7 +851,7 @@ test("Agents refreshes worktree counts sooner in the current space and the agent
   const cwd = ["/current", "/background", "/peek"];
   const keys = cwd.map(path => keyOf(null, path));
   const at = now() - 16000;
-  store.seed(Object.fromEntries(keys.map(key => [key, record({ at, refsAt: at, dirtyAt: at })])));
+  store.seed(Object.fromEntries(keys.map(key => [key, record({ at, refsAt: at, dirtyAt: at, tree: key })])));
   const git = responds(Object.fromEntries(cwd.map(path => [path, {
     status: { code: 0, stdout: "# branch.head main\n? new-file\n", stderr: "" },
   }])));
@@ -789,4 +1027,243 @@ test("damaged nested Git info cannot reach rendering or folder watches", () => {
     spaces.instance.adoptGit(new Set([key]));
     assert.equal(key in spaces.instance.git, false);
   }
+});
+
+const SHARED_URL = new URL("../mods/sidebar-spaces/shared.js", import.meta.url).href;
+const PATH_MODES = "sidebar.git.pathModes";
+
+test("gitPathMode matches path boundaries, Windows paths, machine scopes, and longest prefix", () => {
+  const store = sharedStore();
+  const p = panel("sidebar-spaces", store);
+  const { GIT_PATH_MODES, gitPathMode } = p.vm.moduleImports.get(SHARED_URL);
+  assert.equal(GIT_PATH_MODES, PATH_MODES);
+
+  // Default and malformed store values fall back to "full".
+  for (const bad of [undefined, null, "off", 123, ["off"], { "/repo": "bogus", "": "off" }]) {
+    store.setShared(PATH_MODES, bad);
+    assert.equal(gitPathMode(null, "/repo"), "full");
+  }
+
+  store.setShared(PATH_MODES, {
+    "/repo///": "off",
+    "/repo/sub/": "refs",
+    "/repo/sub/deep": "full",
+    "C:\\work\\app\\": "refs",
+    "D:\\": "off",
+    "vps:/srv/big": "off",
+    "/srv/big": "refs",
+  });
+
+  // Exact, child, sibling non-match, trailing slashes.
+  assert.equal(gitPathMode(null, "/repo"), "off");
+  assert.equal(gitPathMode(null, "/repo/"), "off");
+  assert.equal(gitPathMode(null, "/repo/other"), "off");
+  assert.equal(gitPathMode(null, "/repo-2"), "full");
+
+  // Longest-prefix override.
+  assert.equal(gitPathMode(null, "/repo/sub"), "refs");
+  assert.equal(gitPathMode(null, "/repo/sub/child"), "refs");
+  assert.equal(gitPathMode(null, "/repo/sub/deep"), "full");
+  assert.equal(gitPathMode(null, "/repo/sub/deep/leaf"), "full");
+
+  // Windows drive paths are not misparsed as machine names.
+  assert.equal(gitPathMode(null, "C:/work/app"), "refs");
+  assert.equal(gitPathMode(null, "C:\\work\\app\\src"), "refs");
+  assert.equal(gitPathMode(null, "C:/work/app-2"), "full");
+  assert.equal(gitPathMode(null, "D:\\anything"), "off");
+
+  // Machine-scoped prefix beats unscoped rule of equal normalized length.
+  assert.equal(gitPathMode("vps", "/srv/big"), "off");
+  assert.equal(gitPathMode("vps", "/srv/big/monorepo"), "off");
+  assert.equal(gitPathMode(null, "/srv/big"), "refs");
+  assert.equal(gitPathMode("other", "/srv/big"), "refs");
+});
+
+for (const name of ["sidebar-spaces", "sidebar-agents"]) {
+  test(`${name}: path mode "off" runs zero git commands and clears cached state + watches`, async () => {
+    const store = sharedStore();
+    store.setShared(SHOW_CHANGES, true);
+    const git = responds();
+    let watches = 0;
+    let cancelled = 0;
+    const p = panel(name, store, {
+      exec: git.exec,
+      window: () => ({ active: true }),
+      watchFolder: () => {
+        watches++;
+        const gate = makeDeferred();
+        return { then: gate.promise.then.bind(gate.promise), cancel: () => { cancelled++; } };
+      },
+      ...(name === "sidebar-spaces"
+        ? { spaces: () => [localSpace("/repo")] }
+        : {
+            agents: () => [{ address: "t1", status: "idle", pane: "p1" }],
+            panes: () => [{ pane: "p1", cwd: "/repo" }],
+          }),
+    });
+    if (name === "sidebar-agents") {
+      p.instance.gitPlaces = p.instance.places(p.herdr.agents(), p.herdr.panes(), null);
+    }
+
+    // Initially "full": scans and (for spaces) starts a watch.
+    await poll(p);
+    const key = keyOf(null, "/repo");
+    assert.ok(git.calls.length > 0);
+    assert.ok(key in p.instance.git);
+    if (name === "sidebar-spaces") assert.equal(watches, 1);
+
+    // Toggle to "off": clears cached state, cancels watch, runs zero git commands.
+    const callsBefore = git.calls.length;
+    store.setShared(PATH_MODES, { "/repo": "off" });
+    if (name === "sidebar-agents") {
+      p.instance.gitPlaces = p.instance.places(p.herdr.agents(), p.herdr.panes(), null);
+    }
+    await poll(p);
+    assert.equal(git.calls.length, callsBefore);
+    assert.equal(key in p.instance.git, false);
+    assert.equal(key in p.instance.gitRecords, false);
+    if (name === "sidebar-spaces") {
+      assert.equal(cancelled, 1);
+      assert.equal(watches, 1);
+    }
+
+    // Direct checkGit guard is also fail-closed.
+    const { checkGit } = p.vm.moduleImports.get(new URL(`../mods/${name}/shared.js`, import.meta.url).href);
+    const results = new Map();
+    const res = await checkGit(key, { on: null, cwd: "/repo" }, null, { walk: true, results });
+    assert.equal(res, null);
+    assert.equal(results.size, 0);
+    assert.equal(git.calls.length, callsBefore);
+  });
+
+  test(`${name}: path mode "refs" skips git status even when showChanges is true and respects nested "full"`, async () => {
+    const store = sharedStore();
+    store.setShared(SHOW_CHANGES, true);
+    store.setShared(PATH_MODES, {
+      "/repo": "refs",
+      "/repo/active": "full",
+    });
+    const statusCwds = [];
+    const allCwds = [];
+    const git = responds();
+    const p = panel(name, store, {
+      window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        allCwds.push([opts.cwd, args.join(" ")]);
+        if (args.includes("status")) statusCwds.push(opts.cwd);
+        return git.exec(cmd, args, opts);
+      },
+      ...(name === "sidebar-spaces"
+        ? { spaces: () => [localSpace("/repo"), { id: "s2", folder: "/repo/active", tabs: [{ id: "t2" }] }] }
+        : {
+            agents: () => [
+              { address: "t1", status: "idle", pane: "p1" },
+              { address: "t2", status: "idle", pane: "p2" },
+            ],
+            panes: () => [
+              { pane: "p1", cwd: "/repo" },
+              { pane: "p2", cwd: "/repo/active" },
+            ],
+          }),
+    });
+    if (name === "sidebar-agents") {
+      p.instance.gitPlaces = p.instance.places(p.herdr.agents(), p.herdr.panes(), null);
+    }
+    const clock = clockFor(p);
+    await poll(p);
+
+    const refsKey = keyOf(null, "/repo");
+    const fullKey = keyOf(null, "/repo/active");
+    assert.equal(p.instance.git[refsKey].branch, "main");
+    assert.equal(p.instance.git[refsKey].upstream, "origin/main");
+    assert.equal(p.instance.git[fullKey].branch, "main");
+    assert.deepEqual(statusCwds, ["/repo/active"]);
+    assert.ok(allCwds.some(([cwd, line]) => cwd === "/repo" && line.includes("symbolic-ref")));
+
+    // Advance past dirty walk interval: /repo still never runs status, /repo/active does.
+    clock.advance(65000);
+    await poll(p);
+    assert.deepEqual(statusCwds, ["/repo/active", "/repo/active"]);
+  });
+}
+
+for (const kept of [true, false]) {
+  test(`after a restart, two folders of one worktree share a walk (${kept ? "worktree in the cache" : "older cache"})`, async () => {
+    const store = sharedStore();
+    const a = keyOf(null, "/repo/src");
+    const b = keyOf(null, "/repo/test");
+    const old = { dirtyAt: now() - 61000, ...(kept ? {} : { tree: undefined }) };
+    store.seed({ [a]: record(old), [b]: record(old) });
+    const tree = { top: { code: 0, stdout: "/repo\n" }, common: { code: 0, stdout: "/repo/.git\n" } };
+    const git = responds({ "/repo/src": tree, "/repo/test": tree });
+    const gate = makeDeferred();
+    const spaces = panel("sidebar-spaces", store, {
+      spaces: () => [localSpace("/repo/src")], window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        const result = await git.exec(cmd, args, opts);
+        if (args.includes("status")) await gate.promise;
+        return result;
+      },
+    });
+    const agents = spaces.loadSibling("sidebar-agents");
+    agents.instance = agents.createInstance({ places: () => [[b, { cwd: "/repo/test", dirtyEvery: 15000 }]] });
+    const both = Promise.all([poll(spaces), poll(agents)]);
+    await waitFor(() => statusCalls(git).length >= 1);
+    await flushTurns(1);
+    const concurrent = statusCalls(git).length;
+    gate.resolve();
+    await both;
+    assert.equal(concurrent, 1);
+    assert.equal(statusCalls(git).length, 1);
+    assert.equal(git.calls.some(line => line.includes("--show-toplevel")), !kept);
+    assert.equal(store.places()[b].tree, keyOf(null, "/repo"));
+  });
+}
+
+test("a refs read from a .git watch keeps a failed walk waiting", async () => {
+  const store = sharedStore();
+  const key = keyOf(null, "/repo");
+  store.seed({ [key]: record({ dirtyAt: now() - 61000 }) });
+  const git = responds({ "/repo": { status: { code: 128, stdout: "", stderr: "fatal: Unable to create '/repo/.git/index.lock'" } } });
+  const p = panel("sidebar-spaces", store, { spaces: () => [localSpace()], window: () => ({ active: true }), exec: git.exec });
+  const clock = clockFor(p);
+  await poll(p);
+  assert.equal(store.places()[key].failures, 1);
+  clock.advance(100);
+  p.instance.forceGitRefs(key, clock.now());
+  await refreshSpaces(p, [key]);
+  assert.equal(store.places()[key].unsure, false);
+  assert.equal(store.places()[key].failures, 1);
+  clock.advance(250);
+  await poll(p);
+  assert.equal(statusCalls(git).length, 1);
+});
+
+for (const name of ["sidebar-spaces", "sidebar-agents"]) {
+  test(`${name}: a "refs" place shows no change counts left from a full walk`, () => {
+    const store = sharedStore();
+    store.seed({ [keyOf(null, "/repo")]: record({ info: info({ branch: "topic", dirty: 4, conflicts: 2 }) }) });
+    const p = renderPanel(name, store, {
+      spaces: () => [{ id: "s1", name: "w", folder: "/repo", tabs: [] }],
+      agents: () => [{ address: "t1", pane: "p1", status: "idle" }],
+      panes: () => [{ pane: "p1", cwd: "/repo" }],
+    });
+    const drawn = () => JSON.stringify(p.render(), (_k, v) => typeof v === "function" ? undefined : v);
+    assert.ok(drawn().includes("*4"), "a full place shows its counts");
+    store.values.set(PATH_MODES, { "/repo": "refs" });
+    const out = drawn();
+    assert.ok(out.includes("topic"), "the branch still shows");
+    assert.ok(!out.includes("*4") && !out.includes("\u27182"), "old counts do not");
+  });
+}
+
+test("Spaces draws nothing cached for an \"off\" place", () => {
+  const store = sharedStore();
+  const key = keyOf(null, "/repo");
+  store.seed({ [key]: record({ info: info({ branch: "stalebranch", dirty: 3 }) }) });
+  store.values.set(PATH_MODES, { "/repo": "off" });
+  const p = renderPanel("sidebar-spaces", store, { spaces: () => [{ id: "s1", name: "w", folder: "/repo", tabs: [] }] });
+  const out = JSON.stringify(p.render(), (_k, v) => typeof v === "function" ? undefined : v);
+  assert.equal(key in p.instance.git, false);
+  assert.ok(!out.includes("stalebranch"));
 });

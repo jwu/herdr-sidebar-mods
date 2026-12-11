@@ -84,6 +84,16 @@ herdr-app do layout.switch '{"name":"main-mine"}'
 - A pane renamed with **Rename** shows its name in the Agents panel instead of its folder.
 - Every 6 hours the sidebar asks GitHub's public releases API whether a newer release is out. Nothing about you is sent, and nothing is downloaded or installed. When there is one, a toast appears once and the Sidebar settings button shows a dot. **Updates** in Sidebar settings links the release and copies a line you can give your agent to update the mods. Turn off **Check for updates automatically** to stop automatic checks. You can still use **Check now**.
 - Hover an idle agent and click the crossed-out eye to mark it unread. It moves to the **Unread** section and shows an unread dot in Agents, Spaces, and the pane header. Click the check on its row, or the double check on the Unread heading, to mark it read. A new turn always clears the mark. In Sidebar settings, **Clear unread when** chooses whether leaving the agent and coming back also clears it, and **Unread color** picks its color.
+- In a large repository, two Git settings make the sidebar's change counts, and your own `git status`, much faster. Run them in the repository: `git config feature.manyFiles true` (a smaller index and a cache of untracked folders) and, on macOS or Windows, `git config core.fsmonitor true` (Git watches the files instead of checking each one). The sidebar uses the repository's own `core.fsmonitor` setting.
+- To limit Git scanning for specific folders or large monorepos, set `sidebar.git.pathModes` in `~/.config/herdr-app/shared.json` as a map of path prefixes to `"off"` (no Git commands or folder watches), `"refs"` (branch, upstream, and ahead/behind only, without working-tree `git status`), or `"full"` (default). Prefix a path with `<machine>:` to match a single remote machine; the longest matching prefix wins:
+
+  ```json
+  "sidebar.git.pathModes": {
+    "/srv/monorepo": "refs",
+    "/srv/monorepo/packages/app": "full",
+    "vps:/srv/archive": "off"
+  }
+  ```
 
 ## License
 

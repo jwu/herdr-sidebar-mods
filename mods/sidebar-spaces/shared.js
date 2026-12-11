@@ -29,6 +29,7 @@ export const EXPAND_TERMINALS = "sidebar.spaces.expandTerminals";
 export const SHOW_GIT_BRANCH = "sidebar.git.showBranch";
 export const SHOW_GIT_CHANGES = "sidebar.git.showChanges";
 export const SHOW_GIT_SYNC = "sidebar.git.showSync";
+export const GIT_PATH_MODES = "sidebar.git.pathModes";
 export const SHOW_PARENT_TERMINAL_IDS = "sidebar.agents.showParentTerminalIds";
 export const SHOW_CHILD_TERMINAL_IDS = "sidebar.showChildTerminalIds";
 export const EXPAND_CHILDREN = "sidebar.agents.expandChildren";
@@ -251,6 +252,49 @@ export function unreadStatuses(all, active) {
 
 export const gitKey = (on, cwd) => JSON.stringify([on ?? null, cwd]);
 
+function normalizeGitPath(path) {
+  if (typeof path !== "string") return "";
+  let s = path.replace(/\\/g, "/").replace(/\/+/g, "/");
+  if (s.length > 1 && !/^[A-Za-z]:\/$/.test(s)) s = s.replace(/\/+$/, "");
+  return s;
+}
+
+// Per-path Git mode from `sidebar.git.pathModes` ("off", "refs", or "full").
+// Optional `<machine>:<path>` keys match only that machine; longest normalized
+// prefix wins, with machine-scoped rules breaking ties over unscoped ones.
+export function gitPathMode(on, cwd) {
+  const normCwd = normalizeGitPath(cwd);
+  if (!normCwd) return "full";
+  const modes = shared(GIT_PATH_MODES);
+  if (!modes || typeof modes !== "object" || Array.isArray(modes)) return "full";
+  const machine = on ?? null;
+  let bestMode = "full";
+  let bestLen = -1;
+  let bestScoped = false;
+  for (const [rawKey, mode] of Object.entries(modes)) {
+    if (mode !== "off" && mode !== "refs" && mode !== "full") continue;
+    const colon = rawKey.indexOf(":");
+    let keyMachine = null;
+    let rawPath = rawKey;
+    if (colon >= 2 && (rawKey[colon + 1] === "/" || rawKey[colon + 1] === "\\")) {
+      keyMachine = rawKey.slice(0, colon);
+      rawPath = rawKey.slice(colon + 1);
+    }
+    if (keyMachine !== null && keyMachine !== machine) continue;
+    const normPrefix = normalizeGitPath(rawPath);
+    if (!normPrefix) continue;
+    const boundary = normPrefix.endsWith("/") ? normPrefix : `${normPrefix}/`;
+    if (normCwd !== normPrefix && !normCwd.startsWith(boundary)) continue;
+    const scoped = keyMachine !== null;
+    if (normPrefix.length > bestLen || (normPrefix.length === bestLen && scoped && !bestScoped)) {
+      bestMode = mode;
+      bestLen = normPrefix.length;
+      bestScoped = scoped;
+    }
+  }
+  return bestMode;
+}
+
 // Spaces and Agents share their answers for places they both show. A place is
 // (machine, live folder), so two machines' /repo never mix. A look can walk the
 // worktree for changed files or read only refs, which is cheaper. Unused entries
@@ -258,9 +302,23 @@ export const gitKey = (on, cwd) => JSON.stringify([on ?? null, cwd]);
 const GIT_CACHE = "sidebar.git.v1";
 export const GIT_REFS_EVERY = 30000; // how stale branch, upstream and ahead/behind may get
 export const GIT_DIRTY_EVERY = 60000; // how stale the worktree's changed files may get
+const GIT_RETRY_MAX = 600000; // a worktree walk that keeps failing waits at most ten minutes
 const GIT_STALE = 900000; // a place not looked at for a quarter of an hour is dropped
 const GIT_MAX = 64; // places kept in shared state
 const GIT_TIMEOUT = 20000; // one look at a place, then ask again later
+const gitInFlight = globalThis[Symbol.for("herdr.sidebar.git.inFlight.v1")] ??= new Map();
+const gitWorktrees = globalThis[Symbol.for("herdr.sidebar.git.worktree.v1")] ??= new Map();
+
+// A worktree walk that failed is tried again after 30s, then after 1, 2, 4, 8
+// and at most 10 minutes. The refs are still read every half minute meanwhile.
+export function gitWalkWaits(record, now) {
+  const failures = record?.failures ?? 0;
+  if (!failures) return false;
+  return now - (record.walkFailedAt ?? 0) < Math.min(GIT_RETRY_MAX, GIT_REFS_EVERY * 2 ** Math.min(failures - 1, 5));
+}
+
+export const isFsmonitorCookiePath = path => typeof path === "string"
+  && /(?:^|[/\\])(?:fsmonitor--daemon[/\\]cookies(?:[/\\]|$)|\.watchman-cookie-)/.test(path);
 
 // Runs finished, not returned as they finish: a look is not over while one of
 // its runs still holds an exec slot, and a failure waits for its peers.
@@ -301,6 +359,9 @@ export function gitRecordOf(r) {
     dirtyAt: Number.isFinite(r.dirtyAt) ? r.dirtyAt : 0,
     info: info ?? null,
     unsure: r.unsure === true,
+    tree: typeof r.tree === "string" ? r.tree : null,
+    failures: Number.isSafeInteger(r.failures) && r.failures > 0 ? r.failures : 0,
+    walkFailedAt: Number.isFinite(r.walkFailedAt) ? r.walkFailedAt : 0,
   };
 }
 
@@ -370,74 +431,140 @@ const gitUnanswered = (r, quiet) => r.code !== 0 && !quiet.test(r.stderr ?? "")
 // asks for the worktree's changed files too, `force` reads the refs even when
 // they were read a moment ago (a folder watch or live branch change).
 export async function checkGit(key, place, prev, { walk = false, force = false, since = 0, results } = {}) {
-  prev = latestGitRecord(key, prev);
-  const full = walk || !prev?.info?.repo;
-  // Another panel's answer can stand in for this request if it read what we need
-  // after the request was made. A forced request may share a millisecond with
-  // an older read, so give the event priority in a tie.
-  const stamp = full ? prev?.dirtyAt : prev?.refsAt;
-  if (since && (stamp > since || (!force && stamp === since))) return prev;
-  const answer = await lookGit(place, prev, full);
-  // A fast refresh of the same place must still be adoptable by the other mod.
-  const record = { ...answer, at: Math.max(Date.now(), (prev?.at ?? 0) + 1) };
-  results?.set(key, record);
-  return record;
+  const mode = gitPathMode(place?.on, place?.cwd);
+  if (mode === "off") {
+    gitWorktrees.delete(key);
+    return null;
+  }
+  const req = { force, since };
+  for (;;) {
+    prev = latestGitRecord(key, prev);
+    // A place not known yet is walked at once, unless its last walk failed and waits.
+    const full = mode === "full" && enabled(SHOW_GIT_CHANGES)
+      && (walk || (!prev?.info?.repo && !gitWalkWaits(prev, Date.now())));
+    const flightKey = gitWorktrees.get(key) ?? prev?.tree ?? key;
+    const active = activeGitFlight(flightKey);
+    if (!active) {
+      if (gitReadSince(prev, full, req)) return prev;
+      const entry = { key, full, started: Date.now(), worktree: flightKey, promise: null };
+      // Register before discovery or a status command can run.
+      entry.promise = Promise.resolve().then(() => lookGit(place, prev, entry, req)).finally(() => {
+        if (gitInFlight.get(flightKey) === entry) gitInFlight.delete(flightKey);
+        if (gitInFlight.get(entry.worktree) === entry) gitInFlight.delete(entry.worktree);
+      });
+      gitInFlight.set(flightKey, entry);
+      const record = await entry.promise;
+      results?.set(key, record);
+      return record;
+    }
+    if (gitFlightSatisfies(active, full, req)) {
+      const record = await active.promise;
+      if (key !== active.key) results?.set(key, record);
+      return record;
+    }
+    // An upgrade to a walk or a newer forced read waits for the active read.
+    walk ||= full;
+    const record = await active.promise.catch(() => null);
+    if (record?.at > (prev?.at ?? 0)) prev = record;
+  }
 }
 
-async function lookGit(place, prev, full) {
+function activeGitFlight(key) {
+  const entry = gitInFlight.get(key);
+  if (!entry || Date.now() - entry.started <= GIT_TIMEOUT + 5000) return entry;
+  gitInFlight.delete(key);
+}
+
+function gitFlightSatisfies(entry, full, { force, since }) {
+  return (entry.full || !full) && !(force && since > entry.started);
+}
+
+// A forced request may share a millisecond with an older read, so give the
+// event priority in a tie.
+function gitReadSince(record, full, { force, since }) {
+  const stamp = full ? record?.dirtyAt : record?.refsAt;
+  return since && (stamp > since || (!force && stamp === since));
+}
+
+async function lookGit(place, prev, entry, req) {
   const on = place.on ?? null;
   const opts = { cwd: place.cwd, on, timeout: GIT_TIMEOUT };
-  const info = prev?.info ?? null;
-  const refsAt = prev?.refsAt ?? 0;
-  const dirtyAt = prev?.dirtyAt ?? 0;
-  const now = Date.now();
-  const unsure = { refsAt, dirtyAt, info, unsure: true };
-  const missing = { refsAt: now, dirtyAt: now, info: null, unsure: false };
+  let now = entry.started;
+  let tree = prev?.tree ?? null; // the worktree's key, shared by its subfolders
+  let walking = false;
+  // Only a walk's own outcome moves its backoff: refs read meanwhile keep it.
+  const answer = (info, refsAt, dirtyAt, unsure = false) => ({
+    info, refsAt, dirtyAt, unsure, tree,
+    failures: !walking ? prev?.failures ?? 0 : unsure ? (prev?.failures ?? 0) + 1 : 0,
+    walkFailedAt: !walking ? prev?.walkFailedAt ?? 0 : unsure ? Date.now() : 0,
+    at: Math.max(Date.now(), (prev?.at ?? 0) + 1),
+  });
+  const failed = () => answer(prev?.info ?? null, prev?.refsAt ?? 0, prev?.dirtyAt ?? 0, true);
+  const missing = () => {
+    gitWorktrees.delete(entry.key);
+    tree = null;
+    return answer(null, now, entry.full ? now : 0);
+  };
   try {
-    if (!full) {
+    let repoInfo = prev?.info;
+    // A record from before worktrees were kept finds its worktree once more.
+    if (!repoInfo?.repo || !tree) {
+      // A folder name may contain a newline, so ask for each path on its own.
+      const [top, common] = await allSettledValues(
+        exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], opts),
+        exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], opts),
+      );
+      if (gitNoRepo(top) || gitNoRepo(common)) return missing();
+      // Strip only Git's final newline: a folder name may contain whitespace.
+      const dir = top.stdout.replace(/\n$/, "");
+      const repo = common.stdout.replace(/\n$/, "");
+      if (top.code !== 0 || common.code !== 0 || !dir || !repo) return failed();
+      const worktree = gitKey(on, dir);
+      gitWorktrees.set(entry.key, worktree);
+      // Two places can discover the same worktree at once. Claim its key
+      // before reading refs or status, keeping linked worktrees independent.
+      for (let active; (active = activeGitFlight(worktree)) && active !== entry;) {
+        if (gitFlightSatisfies(active, entry.full, req)) return await active.promise;
+        const record = await active.promise.catch(() => null);
+        if (gitReadSince(record, entry.full, req)) return record;
+        now = Date.now();
+        if (record?.at > (prev?.at ?? 0)) prev = record;
+      }
+      entry.worktree = worktree;
+      gitInFlight.set(worktree, entry);
+      tree = worktree;
+      repoInfo = prev?.info?.repo ? prev.info : { name: gitRepoName(repo), repo: gitKey(on, repo), linked: repo !== `${dir}/.git`, dirty: 0, conflicts: 0 };
+    }
+    if (!entry.full) {
       // A checkout, a commit or a fetch shows here without walking this
       // repository's worktree.
       const [ref, up] = await allSettledValues(
         exec("git", ["symbolic-ref", "-q", "HEAD"], opts),
         exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], opts),
       );
-      if (gitUnanswered(ref, GIT_NO_REF) || gitUnanswered(up, GIT_NO_UPSTREAM)) {
-        return unsure;
-      }
-      if (gitNoRepo(ref) || gitNoRepo(up)) return missing;
+      if (gitUnanswered(ref, GIT_NO_REF) || gitUnanswered(up, GIT_NO_UPSTREAM)) return failed();
+      if (gitNoRepo(ref) || gitNoRepo(up)) return missing();
       // `HEAD...@{upstream}` counts ahead then behind; no upstream has nothing to count.
       const counts = up.code === 0
         ? await exec("git", ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], opts)
         : null;
-      if (counts && gitUnanswered(counts, GIT_NO_UPSTREAM)) return unsure;
+      if (counts && gitUnanswered(counts, GIT_NO_UPSTREAM)) return failed();
       const branch = ref.code === 0 ? ref.stdout.trim().replace(/^refs\/heads\//, "") : "";
       const upstream = up.code === 0 ? up.stdout.trim() || null : null;
       const [ahead, behind] = counts?.code === 0
         ? counts.stdout.trim().split(/\s+/).map((n) => Math.abs(parseInt(n, 10)) || 0)
         : [0, 0];
-      return { refsAt: now, dirtyAt, unsure: false, info: { ...info, branch: branch || null, upstream, ahead, behind } };
+      return answer({ ...repoInfo, branch: branch || null, upstream, ahead, behind }, now, prev?.dirtyAt ?? 0);
     }
-    let repoInfo = info;
-    if (!repoInfo?.repo) {
-      // A folder name may contain a newline, so ask for each path on its own.
-      const [top, common] = await allSettledValues(
-        exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], opts),
-        exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], opts),
-      );
-      if (gitNoRepo(top) || gitNoRepo(common)) return missing;
-      // Strip only Git's final newline: a folder name may contain whitespace.
-      const tree = top.stdout.replace(/\n$/, "");
-      const repo = common.stdout.replace(/\n$/, "");
-      if (top.code !== 0 || common.code !== 0 || !tree || !repo) return unsure;
-      repoInfo = { name: gitRepoName(repo), repo: JSON.stringify([on, repo]), linked: repo !== `${tree}/.git` };
-    }
-    // Avoid locks and fsmonitor cookies that would wake the repository watch.
-    const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch"], opts);
-    if (gitNoRepo(status)) return missing;
-    if (status.code !== 0) return unsure;
-    return { refsAt: now, dirtyAt: now, unsure: false, info: { ...repoInfo, ...gitBranchInfo(status.stdout) } };
+    // No optional locks, so the walk leaves the index alone. The repository's own
+    // `core.fsmonitor` applies; the folder watch ignores its cookies.
+    walking = true;
+    const status = await exec("git", ["--no-optional-locks", "status", "--porcelain=v2", "--branch"], opts);
+    if (gitNoRepo(status)) return missing();
+    if (status.code !== 0) return failed();
+    return answer({ ...repoInfo, ...gitBranchInfo(status.stdout) }, now, now);
   } catch {
     // Couldn't ask (the machine is away): keep what it showed, look again later.
-    return unsure;
+    return failed();
   }
 }
