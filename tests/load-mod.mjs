@@ -286,7 +286,7 @@ function createContext() {
 
 // The mods use named local imports and declaration exports. Evaluate dependencies
 // first and keep each one's declarations scoped to that module.
-function evaluateModule(file, sandbox, entry = false) {
+function evaluateModule(file, sandbox, entry = false, scoped = false) {
   const exports = [];
   const source = readFileSync(file, "utf8")
     .replace(/^import\s+([^;]+?)\s+from\s+"([^"]+)";$/gm, (_line, bindings, specifier) => {
@@ -302,7 +302,8 @@ function evaluateModule(file, sandbox, entry = false) {
       exports.push(name);
       return declaration;
     });
-  const script = entry ? source : `(() => {\n${source}\nreturn { ${exports.join(", ")} };\n})()`;
+  const result = entry ? "globalThis.Mod" : `{ ${exports.join(", ")} }`;
+  const script = entry && !scoped ? `${source}\nglobalThis.Mod;` : `(() => {\n${source}\nreturn ${result};\n})()`;
   return new vm.Script(script, { filename: fileURLToPath(file) }).runInContext(sandbox);
 }
 
@@ -312,9 +313,6 @@ function evaluateModule(file, sandbox, entry = false) {
 // localStorage. Mocks are live: after loading, assign `herdr.exec = ...` and the
 // mod's `exec(...)` calls see the replacement.
 export function loadMod(name, herdrOverrides = {}, storage = {}) {
-  const file = new URL(`mods/${name}/main.js`, ROOT);
-
-  const context = createContext();
   const gpui = gpuiMocks();
   const gpuiBase = gpuiBaseMocks();
   const fs = fsMocks();
@@ -345,23 +343,25 @@ export function loadMod(name, herdrOverrides = {}, storage = {}) {
   }
 
   vm.createContext(sandbox);
-  evaluateModule(file, sandbox, true);
-
-  const Class = sandbox.Mod;
-  if (typeof Class !== "function") throw new Error(`${name}: globalThis.Mod was not created`);
-
   const mocks = { herdr, gpui, gpuiBase, fs, storage: sandbox.localStorage };
-  return {
-    Class,
-    Mod: Class,
-    context,
-    vm: sandbox,
-    mocks,
-    herdr,
-    fs,
-    storage: sandbox.localStorage,
-    createInstance: (overrides = {}) => makeInstance(Class, overrides),
-  };
+  function load(name, scoped) {
+    const file = new URL(`mods/${name}/main.js`, ROOT);
+    const Class = evaluateModule(file, sandbox, true, scoped);
+    if (typeof Class !== "function") throw new Error(`${name}: globalThis.Mod was not created`);
+    return {
+      Class,
+      Mod: Class,
+      context: createContext(),
+      vm: sandbox,
+      mocks,
+      herdr,
+      fs,
+      storage: sandbox.localStorage,
+      createInstance: (overrides = {}) => makeInstance(Class, overrides),
+      loadSibling: name => load(name, true),
+    };
+  }
+  return load(name, false);
 }
 
 // Build a model without calling init(): init starts timers, scans machines and

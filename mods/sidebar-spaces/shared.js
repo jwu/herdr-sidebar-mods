@@ -258,9 +258,33 @@ export const gitKey = (on, cwd) => JSON.stringify([on ?? null, cwd]);
 const GIT_CACHE = "sidebar.git.v1";
 export const GIT_REFS_EVERY = 30000; // how stale branch, upstream and ahead/behind may get
 export const GIT_DIRTY_EVERY = 60000; // how stale the worktree's changed files may get
+export const GIT_BACKOFF_START_MS = 500;
+export const GIT_SLOW_WALK_MS = 1000;
+export const GIT_SLOW_WALK_MAX = 600000;
+export const GIT_BUSY_WALK_MAX = 120000;
 const GIT_STALE = 900000; // a place not looked at for a quarter of an hour is dropped
 const GIT_MAX = 64; // places kept in shared state
 const GIT_TIMEOUT = 20000; // one look at a place, then ask again later
+const gitInFlight = globalThis[Symbol.for("herdr.sidebar.git.inFlight.v1")] ??= new Map();
+const gitWorktrees = globalThis[Symbol.for("herdr.sidebar.git.worktree.v1")] ??= new Map();
+
+export function gitWalkEvery(record, baseEvery = GIT_DIRTY_EVERY) {
+  const walkMs = record?.walkMs ?? 0;
+  return walkMs < GIT_BACKOFF_START_MS ? baseEvery : Math.min(GIT_SLOW_WALK_MAX, Math.max(baseEvery, walkMs * 60));
+}
+
+export function gitBusyWalkCooldown(record) {
+  const walkMs = record?.walkMs ?? 0;
+  return walkMs < GIT_BACKOFF_START_MS ? 0 : Math.min(GIT_BUSY_WALK_MAX, walkMs * 10);
+}
+
+export function gitRetryWait(record) {
+  const exponent = Math.min(Math.max(0, (record?.failures ?? 1) - 1), 5);
+  return Math.max(Math.min(GIT_SLOW_WALK_MAX, GIT_REFS_EVERY * (2 ** exponent)), gitWalkEvery(record, GIT_REFS_EVERY));
+}
+
+export const isFsmonitorCookiePath = path => typeof path === "string"
+  && /(?:^|[/\\])(?:fsmonitor--daemon[/\\]cookies(?:[/\\]|$)|\.watchman-cookie-)/.test(path);
 
 // Runs finished, not returned as they finish: a look is not over while one of
 // its runs still holds an exec slot, and a failure waits for its peers.
@@ -301,6 +325,9 @@ export function gitRecordOf(r) {
     dirtyAt: Number.isFinite(r.dirtyAt) ? r.dirtyAt : 0,
     info: info ?? null,
     unsure: r.unsure === true,
+    walkMs: Number.isFinite(r.walkMs) && r.walkMs >= 0 ? r.walkMs : 0,
+    failures: Number.isSafeInteger(r.failures) && r.failures >= 0 ? r.failures : 0,
+    useFsmonitor: r.useFsmonitor === true,
   };
 }
 
@@ -370,74 +397,137 @@ const gitUnanswered = (r, quiet) => r.code !== 0 && !quiet.test(r.stderr ?? "")
 // asks for the worktree's changed files too, `force` reads the refs even when
 // they were read a moment ago (a folder watch or live branch change).
 export async function checkGit(key, place, prev, { walk = false, force = false, since = 0, results } = {}) {
-  prev = latestGitRecord(key, prev);
-  const full = walk || !prev?.info?.repo;
-  // Another panel's answer can stand in for this request if it read what we need
-  // after the request was made. A forced request may share a millisecond with
-  // an older read, so give the event priority in a tie.
-  const stamp = full ? prev?.dirtyAt : prev?.refsAt;
-  if (since && (stamp > since || (!force && stamp === since))) return prev;
-  const answer = await lookGit(place, prev, full);
-  // A fast refresh of the same place must still be adoptable by the other mod.
-  const record = { ...answer, at: Math.max(Date.now(), (prev?.at ?? 0) + 1) };
-  results?.set(key, record);
-  return record;
+  const req = { force, since };
+  for (;;) {
+    prev = latestGitRecord(key, prev);
+    const full = enabled(SHOW_GIT_CHANGES) && (walk || !prev?.info?.repo);
+    const flightKey = gitWorktrees.get(key) ?? key;
+    const active = activeGitFlight(flightKey);
+    if (!active) {
+      if (gitReadSince(prev, full, req)) return prev;
+      const entry = { key, full, started: Date.now(), worktree: flightKey, promise: null };
+      // Register before discovery or a status command can run.
+      entry.promise = Promise.resolve().then(() => lookGit(place, prev, entry, req)).finally(() => {
+        if (gitInFlight.get(flightKey) === entry) gitInFlight.delete(flightKey);
+        if (gitInFlight.get(entry.worktree) === entry) gitInFlight.delete(entry.worktree);
+      });
+      gitInFlight.set(flightKey, entry);
+      const record = await entry.promise;
+      results?.set(key, record);
+      return record;
+    }
+    if (gitFlightSatisfies(active, full, req)) {
+      const record = await active.promise;
+      if (key !== active.key) results?.set(key, record);
+      return record;
+    }
+    // An upgrade to a walk or a newer forced read waits for the active read.
+    walk ||= full;
+    const record = await active.promise.catch(() => null);
+    if (record?.at > (prev?.at ?? 0)) prev = record;
+  }
 }
 
-async function lookGit(place, prev, full) {
+function activeGitFlight(key) {
+  const entry = gitInFlight.get(key);
+  if (!entry || Date.now() - entry.started <= GIT_TIMEOUT + 5000) return entry;
+  gitInFlight.delete(key);
+}
+
+function gitFlightSatisfies(entry, full, { force, since }) {
+  return (entry.full || !full) && !(force && since > entry.started);
+}
+
+// A forced request may share a millisecond with an older read, so give the
+// event priority in a tie.
+function gitReadSince(record, full, { force, since }) {
+  const stamp = full ? record?.dirtyAt : record?.refsAt;
+  return since && (stamp > since || (!force && stamp === since));
+}
+
+async function lookGit(place, prev, entry, req) {
   const on = place.on ?? null;
   const opts = { cwd: place.cwd, on, timeout: GIT_TIMEOUT };
-  const info = prev?.info ?? null;
-  const refsAt = prev?.refsAt ?? 0;
-  const dirtyAt = prev?.dirtyAt ?? 0;
-  const now = Date.now();
-  const unsure = { refsAt, dirtyAt, info, unsure: true };
-  const missing = { refsAt: now, dirtyAt: now, info: null, unsure: false };
+  let now = entry.started;
+  let walkMs = prev?.walkMs ?? 0;
+  let useFsmonitor = prev?.useFsmonitor ?? false;
+  const answer = (info, refsAt, dirtyAt, unsure = false) => ({
+    info, refsAt, dirtyAt, unsure, walkMs, useFsmonitor,
+    failures: unsure ? Math.min(Number.MAX_SAFE_INTEGER, (prev?.failures ?? 0) + 1) : 0,
+    at: Math.max(Date.now(), (prev?.at ?? 0) + 1),
+  });
+  const failed = () => answer(prev?.info ?? null, prev?.refsAt ?? 0, prev?.dirtyAt ?? 0, true);
+  const missing = () => {
+    gitWorktrees.delete(entry.key);
+    return answer(null, now, entry.full ? now : 0);
+  };
   try {
-    if (!full) {
-      // A checkout, a commit or a fetch shows here without walking this
-      // repository's worktree.
-      const [ref, up] = await allSettledValues(
-        exec("git", ["symbolic-ref", "-q", "HEAD"], opts),
-        exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], opts),
-      );
-      if (gitUnanswered(ref, GIT_NO_REF) || gitUnanswered(up, GIT_NO_UPSTREAM)) {
-        return unsure;
-      }
-      if (gitNoRepo(ref) || gitNoRepo(up)) return missing;
-      // `HEAD...@{upstream}` counts ahead then behind; no upstream has nothing to count.
-      const counts = up.code === 0
-        ? await exec("git", ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], opts)
-        : null;
-      if (counts && gitUnanswered(counts, GIT_NO_UPSTREAM)) return unsure;
-      const branch = ref.code === 0 ? ref.stdout.trim().replace(/^refs\/heads\//, "") : "";
-      const upstream = up.code === 0 ? up.stdout.trim() || null : null;
-      const [ahead, behind] = counts?.code === 0
-        ? counts.stdout.trim().split(/\s+/).map((n) => Math.abs(parseInt(n, 10)) || 0)
-        : [0, 0];
-      return { refsAt: now, dirtyAt, unsure: false, info: { ...info, branch: branch || null, upstream, ahead, behind } };
-    }
-    let repoInfo = info;
+    let repoInfo = prev?.info;
     if (!repoInfo?.repo) {
       // A folder name may contain a newline, so ask for each path on its own.
       const [top, common] = await allSettledValues(
         exec("git", ["rev-parse", "--path-format=absolute", "--show-toplevel"], opts),
         exec("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], opts),
       );
-      if (gitNoRepo(top) || gitNoRepo(common)) return missing;
+      if (gitNoRepo(top) || gitNoRepo(common)) return missing();
       // Strip only Git's final newline: a folder name may contain whitespace.
       const tree = top.stdout.replace(/\n$/, "");
       const repo = common.stdout.replace(/\n$/, "");
-      if (top.code !== 0 || common.code !== 0 || !tree || !repo) return unsure;
-      repoInfo = { name: gitRepoName(repo), repo: JSON.stringify([on, repo]), linked: repo !== `${tree}/.git` };
+      if (top.code !== 0 || common.code !== 0 || !tree || !repo) return failed();
+      const worktree = gitKey(on, tree);
+      gitWorktrees.set(entry.key, worktree);
+      // Two places can discover the same worktree at once. Claim its key
+      // before reading refs or status, keeping linked worktrees independent.
+      for (let active; (active = activeGitFlight(worktree)) && active !== entry;) {
+        if (gitFlightSatisfies(active, entry.full, req)) return await active.promise;
+        const record = await active.promise.catch(() => null);
+        if (gitReadSince(record, entry.full, req)) return record;
+        now = Date.now();
+        if (record?.at > (prev?.at ?? 0)) {
+          prev = record;
+          walkMs = record.walkMs;
+          useFsmonitor = record.useFsmonitor;
+        }
+      }
+      entry.worktree = worktree;
+      gitInFlight.set(worktree, entry);
+      repoInfo = prev?.info ?? { name: gitRepoName(repo), repo: gitKey(on, repo), linked: repo !== `${tree}/.git`, dirty: 0, conflicts: 0 };
     }
-    // Avoid locks and fsmonitor cookies that would wake the repository watch.
-    const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch"], opts);
-    if (gitNoRepo(status)) return missing;
-    if (status.code !== 0) return unsure;
-    return { refsAt: now, dirtyAt: now, unsure: false, info: { ...repoInfo, ...gitBranchInfo(status.stdout) } };
+    if (!entry.full) {
+      // A checkout, a commit or a fetch shows here without walking this
+      // repository's worktree.
+      const [ref, up] = await allSettledValues(
+        exec("git", ["symbolic-ref", "-q", "HEAD"], opts),
+        exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], opts),
+      );
+      if (gitUnanswered(ref, GIT_NO_REF) || gitUnanswered(up, GIT_NO_UPSTREAM)) return failed();
+      if (gitNoRepo(ref) || gitNoRepo(up)) return missing();
+      // `HEAD...@{upstream}` counts ahead then behind; no upstream has nothing to count.
+      const counts = up.code === 0
+        ? await exec("git", ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], opts)
+        : null;
+      if (counts && gitUnanswered(counts, GIT_NO_UPSTREAM)) return failed();
+      const branch = ref.code === 0 ? ref.stdout.trim().replace(/^refs\/heads\//, "") : "";
+      const upstream = up.code === 0 ? up.stdout.trim() || null : null;
+      const [ahead, behind] = counts?.code === 0
+        ? counts.stdout.trim().split(/\s+/).map((n) => Math.abs(parseInt(n, 10)) || 0)
+        : [0, 0];
+      return answer({ ...repoInfo, branch: branch || null, upstream, ahead, behind }, now, prev?.dirtyAt ?? 0);
+    }
+    const config = useFsmonitor ? [] : ["-c", "core.fsmonitor=false"];
+    const startedAt = Date.now();
+    let status;
+    try {
+      status = await exec("git", ["--no-optional-locks", ...config, "status", "--porcelain=v2", "--branch"], opts);
+    } finally {
+      walkMs = Math.max(0, Date.now() - startedAt);
+      useFsmonitor ||= walkMs >= GIT_SLOW_WALK_MS;
+    }
+    if (gitNoRepo(status)) return missing();
+    if (status.code !== 0) return failed();
+    return answer({ ...repoInfo, ...gitBranchInfo(status.stdout) }, now, now);
   } catch {
     // Couldn't ask (the machine is away): keep what it showed, look again later.
-    return unsure;
+    return failed();
   }
 }

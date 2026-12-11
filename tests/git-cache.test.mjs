@@ -83,6 +83,25 @@ async function refreshSpaces(p, keys) {
   await p.context.tasks.at(-1).promise;
 }
 
+const SHOW_CHANGES = "sidebar.git.showChanges";
+const statusCalls = git => git.calls.filter(line => line.includes(" status "));
+const localSpace = (cwd = "/repo") => ({ id: "s1", folder: cwd, tabs: [{ id: "t1" }] });
+
+function clockFor(p) {
+  let time = now();
+  p.vm.Date = { now: () => time };
+  return { now: () => time, set: t => { time = t; }, advance: ms => { time += ms; } };
+}
+
+async function poll(p) {
+  const first = p.context.tasks.length;
+  if (p.Class.name === "Agents") p.instance.refreshGit(p.context);
+  else p.instance.checkNew(p.context);
+  if (p.context.tasks.length > first && (p.instance.gitBusy || p.instance.refreshing)) {
+    await p.context.tasks.at(-1).promise;
+  }
+}
+
 for (const file of ["shared.js", "settings.js", "update.js"]) {
   test(`both mods carry the same ${file} file`, () => {
     const source = name => readFileSync(new URL(`../mods/${name}/${file}`, import.meta.url));
@@ -117,6 +136,256 @@ test("a place one panel looked at shows in the other without asking Git", async 
   assert.equal(agentCalls, 0, "a fresh answer in shared state is the answer");
   assert.equal(agents.instance.git[key].branch, "feature");
   assert.equal(agents.instance.gitAt[key], store.places()[key].at);
+});
+
+for (const { title, other, sameTree } of [
+  { title: "the same place", other: "/repo/src", sameTree: true },
+  { title: "two subdirectories of a worktree", other: "/repo/test", sameTree: true },
+  { title: "different linked worktrees", other: "/linked", sameTree: false },
+]) {
+  test(`concurrent Spaces and Agents checks for ${title}`, async () => {
+    const store = sharedStore();
+    const a = "/repo/src";
+    const key = keyOf(null, a);
+    const otherKey = keyOf(null, other);
+    const git = responds(Object.fromEntries([a, other].map(cwd => [cwd, {
+      top: { code: 0, stdout: cwd === "/linked" ? "/linked\n" : "/repo\n" },
+      common: { code: 0, stdout: "/project/.bare\n" },
+      status: { code: 0, stdout: cwd === "/linked" ? "# branch.head linked\n" : "# branch.head main\n? work\n" },
+    }])));
+    const gate = makeDeferred();
+    const spaces = panel("sidebar-spaces", store, {
+      spaces: () => [localSpace(a)],
+      exec: async (cmd, args, opts) => {
+        const result = await git.exec(cmd, args, opts);
+        if (args.includes("status")) await gate.promise;
+        return result;
+      },
+    });
+    const agents = spaces.loadSibling("sidebar-agents");
+    agents.instance = agents.createInstance({ places: () => [[otherKey, { cwd: other }]] });
+    const both = Promise.all([poll(spaces), poll(agents)]);
+    await waitFor(() => statusCalls(git).length >= 1);
+    await flushTurns(1);
+    gate.resolve();
+    await both;
+    assert.equal(statusCalls(git).length, sameTree ? 1 : 2);
+    assert.equal(git.calls.filter(line => line.includes("--show-toplevel")).length, key === otherKey ? 1 : 2);
+    assert.equal(spaces.instance.git[key].dirty, 1);
+    assert.equal(agents.instance.git[otherKey].dirty, sameTree ? 1 : 0);
+    assert.equal(store.places()[otherKey].info.branch, sameTree ? "main" : "linked");
+    assert.equal(store.writes.length, key === otherKey ? 1 : 2);
+  });
+}
+
+test("a full walk waits for an active refs read of the same worktree", async () => {
+  const store = sharedStore();
+  const key = keyOf(null, "/repo");
+  store.seed({ [key]: record({ dirtyAt: now() - 61000 }) });
+  const git = responds();
+  const gate = makeDeferred();
+  const spaces = panel("sidebar-spaces", store, {
+    exec: async (cmd, args, opts) => {
+      const result = await git.exec(cmd, args, opts);
+      if (args.includes("symbolic-ref")) await gate.promise;
+      return result;
+    },
+  });
+  const agents = spaces.loadSibling("sidebar-agents");
+  agents.instance = agents.createInstance({ places: () => [[key, { cwd: "/repo" }]] });
+  const refs = refreshSpaces(spaces, [key]);
+  await waitFor(() => git.calls.includes("symbolic-ref -q HEAD"));
+  const walk = poll(agents);
+  await flushTurns(1);
+  assert.equal(statusCalls(git).length, 0);
+  gate.resolve();
+  await Promise.all([refs, walk]);
+  assert.equal(statusCalls(git).length, 1);
+});
+
+for (const name of ["sidebar-spaces", "sidebar-agents"]) {
+  test(`${name}: disabling change counts skips status on discovery and fallback ticks`, async () => {
+    const store = sharedStore();
+    store.values.set(SHOW_CHANGES, false);
+    const git = responds({ "/repo": {
+      ref: { code: 0, stdout: "refs/heads/topic\n" },
+      counts: { code: 0, stdout: "2\t1\n" },
+      status: { code: 0, stdout: "# branch.head topic\n? work\n" },
+    } });
+    const key = keyOf(null, "/repo");
+    const places = () => [[key, { cwd: "/repo" }]];
+    const p = panel(name, store, { exec: git.exec, spaces: () => [localSpace()], window: () => ({ active: true }) }, { places });
+    const clock = clockFor(p);
+    await poll(p);
+    assert.deepEqual({ ...p.instance.git[key] }, info({ branch: "topic", ahead: 2, behind: 1 }));
+    assert.equal(store.places()[key].dirtyAt, 0);
+    assert.equal(statusCalls(git).length, 0);
+    assert.equal(git.calls.length, 5, "repo identity and refs are both discovered");
+
+    clock.advance(61000);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 0);
+    assert.equal(git.calls.length, 8, "periodic refs stay current");
+    store.values.set(SHOW_CHANGES, true);
+    clock.advance(1);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 1);
+    assert.equal(store.places()[key].info.dirty, 1);
+  });
+
+  test(`${name}: a slow worktree walk extends the periodic interval`, async () => {
+    const store = sharedStore();
+    const git = responds();
+    const key = keyOf(null, "/repo");
+    const p = panel(name, store, {
+      spaces: () => [localSpace()], window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        if (args.includes("status")) clock.advance(2000);
+        return git.exec(cmd, args, opts);
+      },
+    }, { places: () => [[key, { cwd: "/repo", dirtyEvery: 15000 }]] });
+    const clock = clockFor(p);
+    const started = clock.now();
+    await poll(p);
+    assert.equal(store.places()[key].walkMs, 2000);
+    clock.set(started + 61000);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 1);
+    assert.ok(git.calls.includes("symbolic-ref -q HEAD"));
+    assert.equal(store.places()[key].walkMs, 2000, "refs preserve the duration of the walk");
+    clock.set(started + 120001);
+    await poll(p);
+    assert.equal(statusCalls(git).length, 2);
+  });
+
+  test(`${name}: failures retry after 30s, then double to 10m and reset on recovery`, async () => {
+    const store = sharedStore();
+    const git = responds();
+    const key = keyOf(null, "/repo");
+    let failing = true;
+    const p = panel(name, store, {
+      spaces: () => [localSpace()], window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        const result = await git.exec(cmd, args, opts);
+        return failing && args.includes("status") ? { code: 255, stdout: "", stderr: "connection closed" } : result;
+      },
+    }, { places: () => [[key, { cwd: "/repo" }]] });
+    const clock = clockFor(p);
+    await poll(p);
+    const waits = [30000, 60000, 120000, 240000, 480000, 600000, 600000];
+    for (const [i, delay] of waits.entries()) {
+      const record = store.places()[key];
+      assert.equal(record.unsure, true);
+      assert.equal(record.failures, i + 1);
+      assert.equal(statusCalls(git).length, i + 1);
+      clock.set(record.at + delay - 1);
+      await poll(p);
+      assert.equal(statusCalls(git).length, i + 1);
+      if (i === waits.length - 1) failing = false;
+      clock.advance(1);
+      await poll(p);
+      assert.equal(statusCalls(git).length, i + 2);
+    }
+    assert.equal(store.places()[key].failures, 0);
+    assert.equal(store.places()[key].unsure, false);
+    failing = true;
+    clock.advance(61000);
+    await poll(p);
+    assert.equal(store.places()[key].failures, 1);
+  });
+}
+
+test("Spaces only reads refs on busy-to-idle during a slow worktree cooldown", async () => {
+  const store = sharedStore();
+  const git = responds();
+  const key = keyOf(null, "/repo");
+  const pane = { pane: "p1", tab: "t1", cwd: "/repo", terminal: "term", program: { shell: true }, status: "working" };
+  const p = panel("sidebar-spaces", store, {
+    spaces: () => [localSpace()], panes: () => [pane],
+    exec: async (cmd, args, opts) => {
+      if (args.includes("status")) clock.advance(2000);
+      return git.exec(cmd, args, opts);
+    },
+  });
+  const clock = clockFor(p);
+  await poll(p);
+  const walkedAt = store.places()[key].dirtyAt;
+  clock.set(walkedAt + 19999);
+  pane.status = "idle";
+  await poll(p);
+  assert.equal(statusCalls(git).length, 1);
+  assert.ok(git.calls.includes("symbolic-ref -q HEAD"));
+
+  pane.status = "working";
+  await poll(p);
+  pane.status = "idle";
+  clock.advance(1);
+  await poll(p);
+  assert.equal(statusCalls(git).length, 2);
+});
+
+test("a timed-out status enables fsmonitor, waits for slow-walk backoff and stays opted in", async () => {
+  const store = sharedStore();
+  const git = responds();
+  const key = keyOf(null, "/repo");
+  let timeout = true;
+  const p = panel("sidebar-spaces", store, {
+    spaces: () => [localSpace()], window: () => ({ active: true }),
+    exec: async (cmd, args, opts) => {
+      const result = await git.exec(cmd, args, opts);
+      if (args.includes("status")) {
+        clock.advance(timeout ? 20000 : 1);
+        if (timeout) throw new Error("timed out");
+      }
+      return result;
+    },
+  });
+  const clock = clockFor(p);
+  await poll(p);
+  const failed = store.places()[key];
+  assert.equal(failed.walkMs, 20000);
+  assert.equal(failed.useFsmonitor, true);
+  timeout = false;
+  clock.set(failed.at + 599999);
+  await poll(p);
+  assert.equal(statusCalls(git).length, 1);
+  clock.advance(1);
+  await poll(p);
+  assert.equal(store.places()[key].walkMs, 1);
+  assert.equal(store.places()[key].useFsmonitor, true);
+  clock.advance(61000);
+  await poll(p);
+  assert.deepEqual(statusCalls(git), [
+    "--no-optional-locks -c core.fsmonitor=false status --porcelain=v2 --branch",
+    "--no-optional-locks status --porcelain=v2 --branch",
+    "--no-optional-locks status --porcelain=v2 --branch",
+  ]);
+});
+
+test("a .git watch ignores batches of fsmonitor cookies and refreshes on index and HEAD", async () => {
+  const watches = [];
+  const { Class, context } = loadMod("sidebar-spaces", {
+    watchFolder: () => {
+      const gate = makeDeferred();
+      watches.push(gate);
+      return gate.promise;
+    },
+  });
+  const inst = makeInstance(Class);
+  const key = keyOf(null, "/repo");
+  inst.git[key] = info();
+  const refreshed = [];
+  inst.refreshGit = keys => refreshed.push([...keys]);
+  inst.watch("/repo/.git", context);
+  watches[0].resolve(["fsmonitor--daemon/cookies/token", "/repo/.git/.watchman-cookie-123"]);
+  await waitFor(() => watches.length === 2);
+  assert.deepEqual(refreshed, []);
+  assert.equal(inst.gitForced.size, 0);
+  watches[1].resolve(["index", ".watchman-cookie-456"]);
+  await waitFor(() => watches.length === 3);
+  watches[2].resolve(["HEAD"]);
+  await waitFor(() => watches.length === 4);
+  assert.deepEqual(refreshed, [[key], [key]]);
 });
 
 test("both panels name worktrees from a hidden bare repo after its project", async () => {

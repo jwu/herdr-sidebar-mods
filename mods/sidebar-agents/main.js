@@ -11,7 +11,8 @@ import {
   unreadStatuses, markUnread, markRead, unreadColor,
   AGENT_SORT, EXPAND_CHILDREN, SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC,
   SHOW_PARENT_TERMINAL_IDS, SHOW_CHILD_TERMINAL_IDS, enabled, statusAtStart,
-  GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitKey, checkGit, readGitStore, gitRecordOf, writeGitStore,
+  GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitWalkEvery, gitRetryWait,
+  gitKey, checkGit, readGitStore, gitRecordOf, writeGitStore,
 } from "./shared.js";
 import { settingsButton, settingsDialog, settingsOverlay } from "./settings.js";
 import { checkForUpdate } from "./update.js";
@@ -224,12 +225,14 @@ export default class Agents extends View {
     this.adoptGit(live);
     const now = Date.now();
     const due = [];
+    const showChanges = enabled(SHOW_GIT_CHANGES);
     for (const [key, place] of places) {
       const record = this.gitRecord(key);
       const force = this.gitForced.has(key);
-      if (!force && record?.unsure && now - record.at < GIT_REFS_EVERY) continue;
-      const walk = !record || now - record.dirtyAt >= (record.info ? (place.dirtyEvery ?? GIT_DIRTY_EVERY) : GIT_DIRTY_EVERY);
-      if (walk || force || now - record.refsAt >= GIT_REFS_EVERY) due.push({ key, place, walk });
+      if (!force && record?.unsure && now - record.at < gitRetryWait(record)) continue;
+      const baseEvery = record?.info ? place.dirtyEvery : GIT_DIRTY_EVERY;
+      const walk = showChanges && (!record?.dirtyAt || now - record.dirtyAt >= gitWalkEvery(record, baseEvery));
+      if (walk || force || !record || record.unsure || now - record.refsAt >= GIT_REFS_EVERY) due.push({ key, place, walk });
     }
     due.sort((a, b) => a.place.dirtyEvery - b.place.dirtyEvery);
     if (!due.length) return;
@@ -243,7 +246,9 @@ export default class Agents extends View {
             const { key, place, walk } = due[next++];
             const since = this.gitForced.get(key);
             this.gitForced.delete(key);
-            const record = await checkGit(key, place, this.gitRecord(key), { walk, force: since != null, since: since ?? now, results });
+            const record = await checkGit(key, place, this.gitRecord(key), {
+              walk: walk && enabled(SHOW_GIT_CHANGES), force: since != null, since: since ?? now, results,
+            });
             this.gitRecords[key] = record;
             this.gitAt[key] = record.at;
             this.git[key] = record.info;

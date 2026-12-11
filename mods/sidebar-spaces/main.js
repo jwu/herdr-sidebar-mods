@@ -13,7 +13,8 @@ import {
   terminalCopy,
   MACHINE_STATUS_DOT, SHOW_USAGE, SHOW_PORTS, SHOW_CUP, EXPAND_TERMINALS, SHOW_CHILD_TERMINAL_IDS,
   SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC, enabled, statusAtStart,
-  GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitKey, checkGit, latestGitRecord, readGitStore, gitRecordOf, writeGitStore,
+  GIT_REFS_EVERY, gitWalkEvery, gitBusyWalkCooldown, gitRetryWait, isFsmonitorCookiePath,
+  gitKey, checkGit, latestGitRecord, readGitStore, gitRecordOf, writeGitStore,
 } from "./shared.js";
 import { hostOf, sampleScript, sampleSections, parsePorts, parseStats } from "./probe.js";
 import { CUP_PID, CUP_VERIFY, hasCaffeinate, cupPidAlive, readCupPid, removeCupPid, changeCupHold } from "./cup.js";
@@ -289,8 +290,10 @@ export default class Spaces extends View {
     // A place nobody has looked at needs its repo and its worktree; a change in
     // view (a new folder, a finished command, a machine back) needs the walk too.
     const due = new Set([...keys].filter((k) => !(k in this.git)));
-    for (const k of due) this.gitWalk.add(k);
-    const walked = (k) => { due.add(k); this.gitWalk.add(k); };
+    const showChanges = enabled(SHOW_GIT_CHANGES);
+    if (!showChanges) this.gitWalk.clear();
+    const walked = (k) => { due.add(k); if (showChanges) this.gitWalk.add(k); };
+    for (const k of due) walked(k);
     const branches = new Map(sp.filter(s => keys.has(at[s.id])).map(s => [at[s.id], s.branch ?? null]));
     for (const [key, branch] of branches) {
       if (this.gitBranches.has(key) && this.gitBranches.get(key) !== branch) this.forceGitRefs(key, now);
@@ -305,7 +308,12 @@ export default class Spaces extends View {
     for (const p of ps) {
       if (!p.terminal || !spaceOf[p.tab]) continue;
       busy[p.pane] = p.status === "working" || !(p.program?.shell || p.program?.agent);
-      if (this.busy[p.pane] && !busy[p.pane]) this.sameRepo(at[spaceOf[p.tab].id], keys).forEach(walked);
+      if (this.busy[p.pane] && !busy[p.pane]) for (const key of this.sameRepo(at[spaceOf[p.tab].id], keys)) {
+        const record = latestGitRecord(key, this.gitRecord(key));
+        if (record?.unsure && now - record.at < gitRetryWait(record)) continue;
+        if (now - (record?.dirtyAt ?? 0) < gitBusyWalkCooldown(record)) due.add(key);
+        else walked(key);
+      }
     }
     this.busy = busy;
     for (const m of machines()) {
@@ -320,10 +328,11 @@ export default class Spaces extends View {
       for (const k of keys) {
         if (!(this.git[k] || this.unsure.has(k)) || this.folded.has(JSON.parse(k)[0])) continue;
         const record = latestGitRecord(k, this.gitRecord(k));
-        if (record?.unsure && now - record.at < GIT_REFS_EVERY) continue;
+        if (record?.unsure && now - record.at < gitRetryWait(record)) continue;
         const refsAt = Math.max(record?.refsAt ?? 0, this.checked[k] ?? 0);
-        if (now - (record?.dirtyAt ?? this.checked[k] ?? 0) > GIT_DIRTY_EVERY) walked(k);
-        else if (now - refsAt > GIT_REFS_EVERY) due.add(k);
+        const dirtyAt = record?.dirtyAt ?? this.checked[k] ?? 0;
+        if (showChanges && (dirtyAt === 0 || now - dirtyAt > gitWalkEvery(record))) walked(k);
+        else if (record?.unsure || now - refsAt > GIT_REFS_EVERY) due.add(k);
       }
     }
     return due;
@@ -642,7 +651,7 @@ export default class Spaces extends View {
   // One place's git, shared with the agents panel at the end of the pool pass.
   async check(key, cx, results) {
     const [on, cwd] = JSON.parse(key);
-    const walk = this.gitWalk.delete(key);
+    const walk = this.gitWalk.delete(key) && enabled(SHOW_GIT_CHANGES);
     const force = this.gitForced.delete(key);
     const since = this.gitRequested.get(key);
     this.gitRequested.delete(key);
@@ -664,19 +673,21 @@ export default class Spaces extends View {
       let current = pending;
       try {
         for (;;) {
-          await current;
+          const paths = await current;
           if (this.watching.get(repo) !== current) return;
           const mine = JSON.stringify([null, repo]);
           const keys = Object.keys(this.git).filter(k => this.git[k]?.repo === mine);
           if (!keys.length) break;
-          // Something in the repository changed (a commit, a checkout, a staged
-          // file): read the refs now, not when the fallback comes round.
-          const now = Date.now();
-          for (const key of keys) {
-            this.forceGitRefs(key, now);
-            this.gitWalk.delete(key);
+          const cookiesOnly = Array.isArray(paths) && paths.length > 0 && paths.every(isFsmonitorCookiePath);
+          if (!cookiesOnly) {
+            // A commit, checkout or staged file can change the refs before the fallback.
+            const now = Date.now();
+            for (const key of keys) {
+              this.forceGitRefs(key, now);
+              this.gitWalk.delete(key);
+            }
+            if (shown()) this.refreshGit(keys, cx);
           }
-          if (shown()) this.refreshGit(keys, cx);
           current = watchFolder(repo);
           this.watching.set(repo, current);
         }
