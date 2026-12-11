@@ -11,7 +11,7 @@ import {
   unreadStatuses, markUnread, markRead, unreadColor,
   AGENT_SORT, EXPAND_CHILDREN, SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC,
   SHOW_PARENT_TERMINAL_IDS, SHOW_CHILD_TERMINAL_IDS, enabled, statusAtStart,
-  GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitWalkEvery, gitRetryWait,
+  GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitWalkWaits,
   gitKey, gitPathMode, checkGit, readGitStore, gitRecordOf, writeGitStore,
 } from "./shared.js";
 import { settingsButton, settingsDialog, settingsOverlay } from "./settings.js";
@@ -214,7 +214,7 @@ export default class Agents extends View {
   // next pass.
   refreshGit(cx) {
     if (this.gitBusy) return;
-    const places = this.places().filter(([, place]) => gitPathMode(place.on, place.cwd) !== "off");
+    const places = this.places();
     // Agents that moved or ended leave nothing behind.
     const live = new Set(places.map(([key]) => key));
     for (const key of Object.keys(this.git)) {
@@ -230,11 +230,11 @@ export default class Agents extends View {
     for (const [key, place] of places) {
       const record = this.gitRecord(key);
       const force = this.gitForced.has(key);
-      if (!force && record?.unsure && now - record.at < gitRetryWait(record)) continue;
-      const canWalk = showChanges && gitPathMode(place.on, place.cwd) === "full";
-      const baseEvery = record?.info ? place.dirtyEvery : GIT_DIRTY_EVERY;
-      const walk = canWalk && (!record?.dirtyAt || now - record.dirtyAt >= gitWalkEvery(record, baseEvery));
-      if (walk || force || !record || record.unsure || now - record.refsAt >= GIT_REFS_EVERY) due.push({ key, place, walk });
+      if (!force && record?.unsure && now - record.at < GIT_REFS_EVERY) continue;
+      // Walk the worktree only where its counts show, and not while a failed walk waits.
+      const canWalk = showChanges && gitPathMode(place.on, place.cwd) === "full" && !gitWalkWaits(record, now);
+      const walk = canWalk && (!record || now - record.dirtyAt >= (record.info ? (place.dirtyEvery ?? GIT_DIRTY_EVERY) : GIT_DIRTY_EVERY));
+      if (walk || force || !record || now - record.refsAt >= GIT_REFS_EVERY) due.push({ key, place, walk });
     }
     due.sort((a, b) => a.place.dirtyEvery - b.place.dirtyEvery);
     if (!due.length) return;
@@ -248,10 +248,7 @@ export default class Agents extends View {
             const { key, place, walk } = due[next++];
             const since = this.gitForced.get(key);
             this.gitForced.delete(key);
-            const canWalk = enabled(SHOW_GIT_CHANGES) && gitPathMode(place.on, place.cwd) === "full";
-            const record = await checkGit(key, place, this.gitRecord(key), {
-              walk: walk && canWalk, force: since != null, since: since ?? now, results,
-            });
+            const record = await checkGit(key, place, this.gitRecord(key), { walk, force: since != null, since: since ?? now, results });
             if (!record) continue;
             this.gitRecords[key] = record;
             this.gitAt[key] = record.at;
@@ -758,6 +755,8 @@ export default class Agents extends View {
       const cwd = cwdOf.get(a.pane) ?? a.cwd ?? null;
       const folder = a.pane_name || (a.pane || a.terminalParent ? base(cwd) || cwd || a.space_name || label(a) : label(a));
       const g = cwd ? this.git[gitKey(machine, cwd)] : null;
+      // A `refs` place keeps no counts of its own: old ones would be stale.
+      const counts = showChanges && !!cwd && gitPathMode(machine, cwd) === "full";
       const remote = g?.upstream?.includes("/") ? `\u25b8 ${g.upstream.slice(0, g.upstream.indexOf("/"))}` : "";
       const tail = showBranch ? [g?.branch, remote].filter(Boolean).join(" ") : "";
       // The row's own columns, off the sidebar width: this is what is left.
@@ -767,8 +766,8 @@ export default class Agents extends View {
       const line = this.nameLine([
         { text: showParentIds ? `${machineName} · ${terminalId}` : machineName, color: t.dim },
         ...(tail ? [{ text: tail, color: t.dim }] : []),
-        ...(showChanges && g?.dirty > 0 ? [{ text: `*${g.dirty}`, color: t.ansi3, fixed: true }] : []),
-        ...(showChanges && g?.conflicts > 0 ? [{ text: `\u2718${g.conflicts}`, color: t.ansi1, fixed: true }] : []),
+        ...(counts && g?.dirty > 0 ? [{ text: `*${g.dirty}`, color: t.ansi3, fixed: true }] : []),
+        ...(counts && g?.conflicts > 0 ? [{ text: `\u2718${g.conflicts}`, color: t.ansi1, fixed: true }] : []),
         ...(showSync && g?.ahead > 0 ? [{ text: `\u2191${g.ahead}`, color: t.ansi2, fixed: true }] : []),
         ...(showSync && g?.behind > 0 ? [{ text: `\u2193${g.behind}`, color: t.ansi1, fixed: true }] : []),
       ], Math.max(0, px - 88 - (copy ? COPY_SIZE + SEG_GAP : 0)), copy);

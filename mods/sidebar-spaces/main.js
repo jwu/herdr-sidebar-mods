@@ -13,7 +13,7 @@ import {
   terminalCopy,
   MACHINE_STATUS_DOT, SHOW_USAGE, SHOW_PORTS, SHOW_CUP, EXPAND_TERMINALS, SHOW_CHILD_TERMINAL_IDS,
   SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC, enabled, statusAtStart,
-  GIT_REFS_EVERY, gitWalkEvery, gitBusyWalkCooldown, gitRetryWait, isFsmonitorCookiePath,
+  GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitWalkWaits, isFsmonitorCookiePath,
   gitKey, gitPathMode, checkGit, latestGitRecord, readGitStore, gitRecordOf, writeGitStore,
 } from "./shared.js";
 import { hostOf, sampleScript, sampleSections, parsePorts, parseStats } from "./probe.js";
@@ -57,6 +57,11 @@ function statusCell(status, t) {
 const RAIL_CELL = 32;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 const where = (s, ps) => gitKey(s.machine, place(s, ps));
+// A place whose Git the panel shows: a folder not turned off in `sidebar.git.pathModes`.
+const gitShown = (k) => {
+  const [on, cwd] = JSON.parse(k);
+  return !!cwd && gitPathMode(on, cwd) !== "off";
+};
 
 function terminalGroups(sp, ps, all) {
   const spaceOfTab = new Map(sp.flatMap(s => (s.tabs ?? []).map(tab => [tab.id, s.id])));
@@ -252,10 +257,7 @@ export default class Spaces extends View {
     const sp = spaces();
     const ps = panes();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
-    const live = new Set(sp.map(s => where(s, ps)).filter((k) => {
-      const [on, cwd] = JSON.parse(k);
-      return cwd && gitPathMode(on, cwd) !== "off";
-    }));
+    const live = new Set(sp.map(s => where(s, ps)).filter(gitShown));
     this.adoptGit(live);
     const due = this.due(now, sp, ps);
     // Keep watches for live repositories first answered by the other panel.
@@ -274,10 +276,7 @@ export default class Spaces extends View {
     // Moved there: what it knew of that place may be old.
     const at = {};
     for (const s of sp) at[s.id] = where(s, ps);
-    const keys = new Set(Object.values(at).filter((k) => {
-      const [on, cwd] = JSON.parse(k);
-      return cwd && gitPathMode(on, cwd) !== "off";
-    }));
+    const keys = new Set(Object.values(at).filter(gitShown));
     for (const k of Object.keys(this.git)) if (!keys.has(k)) {
       delete this.git[k];
       delete this.checked[k];
@@ -296,18 +295,16 @@ export default class Spaces extends View {
     // A place nobody has looked at needs its repo and its worktree; a change in
     // view (a new folder, a finished command, a machine back) needs the walk too.
     const due = new Set([...keys].filter((k) => !(k in this.git)));
-    const showChanges = enabled(SHOW_GIT_CHANGES);
-    if (!showChanges) this.gitWalk.clear();
+    // Walk the worktree only where its counts show, and not while a failed walk waits.
     const canWalk = (k) => {
-      if (!showChanges) return false;
       const [on, cwd] = JSON.parse(k);
-      return gitPathMode(on, cwd) === "full";
+      return enabled(SHOW_GIT_CHANGES) && gitPathMode(on, cwd) === "full"
+        && !gitWalkWaits(latestGitRecord(k, this.gitRecord(k)), now);
     };
     for (const k of this.gitWalk) if (!canWalk(k)) this.gitWalk.delete(k);
     const walked = (k) => {
       due.add(k);
       if (canWalk(k)) this.gitWalk.add(k);
-      else this.gitWalk.delete(k);
     };
     for (const k of due) walked(k);
     const branches = new Map(sp.filter(s => keys.has(at[s.id])).map(s => [at[s.id], s.branch ?? null]));
@@ -324,12 +321,7 @@ export default class Spaces extends View {
     for (const p of ps) {
       if (!p.terminal || !spaceOf[p.tab]) continue;
       busy[p.pane] = p.status === "working" || !(p.program?.shell || p.program?.agent);
-      if (this.busy[p.pane] && !busy[p.pane]) for (const key of this.sameRepo(at[spaceOf[p.tab].id], keys)) {
-        const record = latestGitRecord(key, this.gitRecord(key));
-        if (record?.unsure && now - record.at < gitRetryWait(record)) continue;
-        if (now - (record?.dirtyAt ?? 0) < gitBusyWalkCooldown(record)) due.add(key);
-        else walked(key);
-      }
+      if (this.busy[p.pane] && !busy[p.pane]) this.sameRepo(at[spaceOf[p.tab].id], keys).forEach(walked);
     }
     this.busy = busy;
     for (const m of machines()) {
@@ -344,11 +336,10 @@ export default class Spaces extends View {
       for (const k of keys) {
         if (!(this.git[k] || this.unsure.has(k)) || this.folded.has(JSON.parse(k)[0])) continue;
         const record = latestGitRecord(k, this.gitRecord(k));
-        if (record?.unsure && now - record.at < gitRetryWait(record)) continue;
+        if (record?.unsure && now - record.at < GIT_REFS_EVERY) continue;
         const refsAt = Math.max(record?.refsAt ?? 0, this.checked[k] ?? 0);
-        const dirtyAt = record?.dirtyAt ?? this.checked[k] ?? 0;
-        if (canWalk(k) && (dirtyAt === 0 || now - dirtyAt > gitWalkEvery(record))) walked(k);
-        else if (record?.unsure || now - refsAt > GIT_REFS_EVERY) due.add(k);
+        if (canWalk(k) && now - (record?.dirtyAt ?? this.checked[k] ?? 0) > GIT_DIRTY_EVERY) walked(k);
+        else if (now - refsAt > GIT_REFS_EVERY) due.add(k);
       }
     }
     return due;
@@ -667,17 +658,7 @@ export default class Spaces extends View {
   // One place's git, shared with the agents panel at the end of the pool pass.
   async check(key, cx, results) {
     const [on, cwd] = JSON.parse(key);
-    if (gitPathMode(on, cwd) === "off") {
-      this.gitWalk.delete(key);
-      this.gitForced.delete(key);
-      this.gitRequested.delete(key);
-      delete this.git[key];
-      delete this.checked[key];
-      delete this.gitRecords[key];
-      this.unsure.delete(key);
-      return;
-    }
-    const walk = this.gitWalk.delete(key) && enabled(SHOW_GIT_CHANGES) && gitPathMode(on, cwd) === "full";
+    const walk = this.gitWalk.delete(key);
     const force = this.gitForced.delete(key);
     const since = this.gitRequested.get(key);
     this.gitRequested.delete(key);
@@ -743,7 +724,12 @@ export default class Spaces extends View {
     // move into another machine's block, so that order stays local to the mod.
     const showUnread = w => this.unreadSpaces?.has(w.id) && (!w.status || w.status === "idle")
       ? { ...w, status: "unread" } : w;
-    const list = sp.map((w, i) => ({ w: showUnread(w), i, g: this.git[where(w, ps)] ?? null }));
+    const list = sp.map((w, i) => {
+      const key = where(w, ps);
+      const [on, cwd] = JSON.parse(key);
+      // A `refs` place keeps no counts of its own: old ones would be stale.
+      return { w: showUnread(w), i, g: this.git[key] ?? null, counts: gitPathMode(on, cwd) === "full" };
+    });
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
     const out = [];
@@ -1149,7 +1135,7 @@ export default class Spaces extends View {
   }
 
   row(row, t, terminalCount) {
-    const { w, g, tree } = row;
+    const { w, g, tree, counts } = row;
     const px = sidebarPx();
     const id = `space-${w.id}`;
     const leading = statusAtStart();
@@ -1175,7 +1161,7 @@ export default class Spaces extends View {
     // The tail reads as one segment, so the name keeps the larger share; the
     // counts keep their own colors, green ahead and red behind as starship's.
     const tail = enabled(SHOW_GIT_BRANCH) ? [g?.branch, remote].filter(Boolean).join(" ") : "";
-    const showChanges = enabled(SHOW_GIT_CHANGES);
+    const showChanges = counts && enabled(SHOW_GIT_CHANGES);
     const showSync = enabled(SHOW_GIT_SYNC);
     const lines = this.nameLine([
       { text: w.name, color: t.foreground, size: 13 },
@@ -1316,7 +1302,7 @@ export default class Spaces extends View {
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const ps = panes();
-    this.adoptGit(new Set(sp.map(s => where(s, ps))));
+    this.adoptGit(new Set(sp.map(s => where(s, ps)).filter(gitShown)));
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
