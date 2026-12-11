@@ -8,6 +8,7 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 - Spaces and Agents share concurrent Git scans of the same worktree. Slow or failing repositories are scanned less often, and slow repositories can use their configured Git filesystem monitor.
 - Turning off Git change counts skips working-tree scans while keeping branch and sync details up to date.
+- Set `sidebar.git.pathModes` in `~/.config/herdr-app/shared.json` to choose `"off"`, `"refs"`, or `"full"` Git scanning per path prefix (optionally scoped by machine).
 
 ## 0.20.1 - 2026-12-07
 

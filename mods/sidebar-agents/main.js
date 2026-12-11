@@ -12,7 +12,7 @@ import {
   AGENT_SORT, EXPAND_CHILDREN, SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC,
   SHOW_PARENT_TERMINAL_IDS, SHOW_CHILD_TERMINAL_IDS, enabled, statusAtStart,
   GIT_DIRTY_EVERY, GIT_REFS_EVERY, gitWalkEvery, gitRetryWait,
-  gitKey, checkGit, readGitStore, gitRecordOf, writeGitStore,
+  gitKey, gitPathMode, checkGit, readGitStore, gitRecordOf, writeGitStore,
 } from "./shared.js";
 import { settingsButton, settingsDialog, settingsOverlay } from "./settings.js";
 import { checkForUpdate } from "./update.js";
@@ -168,6 +168,7 @@ export default class Agents extends View {
       const cwd = pane?.cwd ?? a.cwd;
       if (!cwd) continue;
       const on = machineOf(a.address);
+      if (gitPathMode(on, cwd) === "off") continue;
       const key = gitKey(on, cwd);
       const current = a.focused || a.address === address || (focus?.space != null && a.space === focus.space);
       const dirtyEvery = current ? GIT_CURRENT_DIRTY_EVERY : GIT_DIRTY_EVERY;
@@ -213,7 +214,7 @@ export default class Agents extends View {
   // next pass.
   refreshGit(cx) {
     if (this.gitBusy) return;
-    const places = this.places();
+    const places = this.places().filter(([, place]) => gitPathMode(place.on, place.cwd) !== "off");
     // Agents that moved or ended leave nothing behind.
     const live = new Set(places.map(([key]) => key));
     for (const key of Object.keys(this.git)) {
@@ -230,8 +231,9 @@ export default class Agents extends View {
       const record = this.gitRecord(key);
       const force = this.gitForced.has(key);
       if (!force && record?.unsure && now - record.at < gitRetryWait(record)) continue;
+      const canWalk = showChanges && gitPathMode(place.on, place.cwd) === "full";
       const baseEvery = record?.info ? place.dirtyEvery : GIT_DIRTY_EVERY;
-      const walk = showChanges && (!record?.dirtyAt || now - record.dirtyAt >= gitWalkEvery(record, baseEvery));
+      const walk = canWalk && (!record?.dirtyAt || now - record.dirtyAt >= gitWalkEvery(record, baseEvery));
       if (walk || force || !record || record.unsure || now - record.refsAt >= GIT_REFS_EVERY) due.push({ key, place, walk });
     }
     due.sort((a, b) => a.place.dirtyEvery - b.place.dirtyEvery);
@@ -246,9 +248,11 @@ export default class Agents extends View {
             const { key, place, walk } = due[next++];
             const since = this.gitForced.get(key);
             this.gitForced.delete(key);
+            const canWalk = enabled(SHOW_GIT_CHANGES) && gitPathMode(place.on, place.cwd) === "full";
             const record = await checkGit(key, place, this.gitRecord(key), {
-              walk: walk && enabled(SHOW_GIT_CHANGES), force: since != null, since: since ?? now, results,
+              walk: walk && canWalk, force: since != null, since: since ?? now, results,
             });
+            if (!record) continue;
             this.gitRecords[key] = record;
             this.gitAt[key] = record.at;
             this.git[key] = record.info;

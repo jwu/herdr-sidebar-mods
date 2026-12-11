@@ -14,7 +14,7 @@ import {
   MACHINE_STATUS_DOT, SHOW_USAGE, SHOW_PORTS, SHOW_CUP, EXPAND_TERMINALS, SHOW_CHILD_TERMINAL_IDS,
   SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC, enabled, statusAtStart,
   GIT_REFS_EVERY, gitWalkEvery, gitBusyWalkCooldown, gitRetryWait, isFsmonitorCookiePath,
-  gitKey, checkGit, latestGitRecord, readGitStore, gitRecordOf, writeGitStore,
+  gitKey, gitPathMode, checkGit, latestGitRecord, readGitStore, gitRecordOf, writeGitStore,
 } from "./shared.js";
 import { hostOf, sampleScript, sampleSections, parsePorts, parseStats } from "./probe.js";
 import { CUP_PID, CUP_VERIFY, hasCaffeinate, cupPidAlive, readCupPid, removeCupPid, changeCupHold } from "./cup.js";
@@ -252,7 +252,10 @@ export default class Spaces extends View {
     const sp = spaces();
     const ps = panes();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
-    const live = new Set(sp.map(s => where(s, ps)));
+    const live = new Set(sp.map(s => where(s, ps)).filter((k) => {
+      const [on, cwd] = JSON.parse(k);
+      return cwd && gitPathMode(on, cwd) !== "off";
+    }));
     this.adoptGit(live);
     const due = this.due(now, sp, ps);
     // Keep watches for live repositories first answered by the other panel.
@@ -271,7 +274,10 @@ export default class Spaces extends View {
     // Moved there: what it knew of that place may be old.
     const at = {};
     for (const s of sp) at[s.id] = where(s, ps);
-    const keys = new Set(Object.values(at).filter((k) => JSON.parse(k)[1]));
+    const keys = new Set(Object.values(at).filter((k) => {
+      const [on, cwd] = JSON.parse(k);
+      return cwd && gitPathMode(on, cwd) !== "off";
+    }));
     for (const k of Object.keys(this.git)) if (!keys.has(k)) {
       delete this.git[k];
       delete this.checked[k];
@@ -292,7 +298,17 @@ export default class Spaces extends View {
     const due = new Set([...keys].filter((k) => !(k in this.git)));
     const showChanges = enabled(SHOW_GIT_CHANGES);
     if (!showChanges) this.gitWalk.clear();
-    const walked = (k) => { due.add(k); if (showChanges) this.gitWalk.add(k); };
+    const canWalk = (k) => {
+      if (!showChanges) return false;
+      const [on, cwd] = JSON.parse(k);
+      return gitPathMode(on, cwd) === "full";
+    };
+    for (const k of this.gitWalk) if (!canWalk(k)) this.gitWalk.delete(k);
+    const walked = (k) => {
+      due.add(k);
+      if (canWalk(k)) this.gitWalk.add(k);
+      else this.gitWalk.delete(k);
+    };
     for (const k of due) walked(k);
     const branches = new Map(sp.filter(s => keys.has(at[s.id])).map(s => [at[s.id], s.branch ?? null]));
     for (const [key, branch] of branches) {
@@ -331,7 +347,7 @@ export default class Spaces extends View {
         if (record?.unsure && now - record.at < gitRetryWait(record)) continue;
         const refsAt = Math.max(record?.refsAt ?? 0, this.checked[k] ?? 0);
         const dirtyAt = record?.dirtyAt ?? this.checked[k] ?? 0;
-        if (showChanges && (dirtyAt === 0 || now - dirtyAt > gitWalkEvery(record))) walked(k);
+        if (canWalk(k) && (dirtyAt === 0 || now - dirtyAt > gitWalkEvery(record))) walked(k);
         else if (record?.unsure || now - refsAt > GIT_REFS_EVERY) due.add(k);
       }
     }
@@ -651,17 +667,28 @@ export default class Spaces extends View {
   // One place's git, shared with the agents panel at the end of the pool pass.
   async check(key, cx, results) {
     const [on, cwd] = JSON.parse(key);
-    const walk = this.gitWalk.delete(key) && enabled(SHOW_GIT_CHANGES);
+    if (gitPathMode(on, cwd) === "off") {
+      this.gitWalk.delete(key);
+      this.gitForced.delete(key);
+      this.gitRequested.delete(key);
+      delete this.git[key];
+      delete this.checked[key];
+      delete this.gitRecords[key];
+      this.unsure.delete(key);
+      return;
+    }
+    const walk = this.gitWalk.delete(key) && enabled(SHOW_GIT_CHANGES) && gitPathMode(on, cwd) === "full";
     const force = this.gitForced.delete(key);
     const since = this.gitRequested.get(key);
     this.gitRequested.delete(key);
     const record = await checkGit(key, { on, cwd }, this.gitRecord(key), { walk, force, since, results });
+    if (!record) return;
     this.gitRecords[key] = record;
     this.checked[key] = record.at;
     this.git[key] = record.info;
-    if (record?.unsure) this.unsure.add(key);
+    if (record.unsure) this.unsure.add(key);
     else this.unsure.delete(key);
-    const repo = record?.info?.repo;
+    const repo = record.info?.repo;
     if (!on && repo) this.watch(JSON.parse(repo)[1], cx);
   }
 

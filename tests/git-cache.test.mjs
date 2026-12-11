@@ -1059,3 +1059,161 @@ test("damaged nested Git info cannot reach rendering or folder watches", () => {
     assert.equal(key in spaces.instance.git, false);
   }
 });
+
+const SHARED_URL = new URL("../mods/sidebar-spaces/shared.js", import.meta.url).href;
+const PATH_MODES = "sidebar.git.pathModes";
+
+test("gitPathMode matches path boundaries, Windows paths, machine scopes, and longest prefix", () => {
+  const store = sharedStore();
+  const p = panel("sidebar-spaces", store);
+  const { GIT_PATH_MODES, gitPathMode } = p.vm.moduleImports.get(SHARED_URL);
+  assert.equal(GIT_PATH_MODES, PATH_MODES);
+
+  // Default and malformed store values fall back to "full".
+  for (const bad of [undefined, null, "off", 123, ["off"], { "/repo": "bogus", "": "off" }]) {
+    store.setShared(PATH_MODES, bad);
+    assert.equal(gitPathMode(null, "/repo"), "full");
+  }
+
+  store.setShared(PATH_MODES, {
+    "/repo///": "off",
+    "/repo/sub/": "refs",
+    "/repo/sub/deep": "full",
+    "C:\\work\\app\\": "refs",
+    "D:\\": "off",
+    "vps:/srv/big": "off",
+    "/srv/big": "refs",
+  });
+
+  // Exact, child, sibling non-match, trailing slashes.
+  assert.equal(gitPathMode(null, "/repo"), "off");
+  assert.equal(gitPathMode(null, "/repo/"), "off");
+  assert.equal(gitPathMode(null, "/repo/other"), "off");
+  assert.equal(gitPathMode(null, "/repo-2"), "full");
+
+  // Longest-prefix override.
+  assert.equal(gitPathMode(null, "/repo/sub"), "refs");
+  assert.equal(gitPathMode(null, "/repo/sub/child"), "refs");
+  assert.equal(gitPathMode(null, "/repo/sub/deep"), "full");
+  assert.equal(gitPathMode(null, "/repo/sub/deep/leaf"), "full");
+
+  // Windows drive paths are not misparsed as machine names.
+  assert.equal(gitPathMode(null, "C:/work/app"), "refs");
+  assert.equal(gitPathMode(null, "C:\\work\\app\\src"), "refs");
+  assert.equal(gitPathMode(null, "C:/work/app-2"), "full");
+  assert.equal(gitPathMode(null, "D:\\anything"), "off");
+
+  // Machine-scoped prefix beats unscoped rule of equal normalized length.
+  assert.equal(gitPathMode("vps", "/srv/big"), "off");
+  assert.equal(gitPathMode("vps", "/srv/big/monorepo"), "off");
+  assert.equal(gitPathMode(null, "/srv/big"), "refs");
+  assert.equal(gitPathMode("other", "/srv/big"), "refs");
+});
+
+for (const name of ["sidebar-spaces", "sidebar-agents"]) {
+  test(`${name}: path mode "off" runs zero git commands and clears cached state + watches`, async () => {
+    const store = sharedStore();
+    store.setShared(SHOW_CHANGES, true);
+    const git = responds();
+    let watches = 0;
+    let cancelled = 0;
+    const p = panel(name, store, {
+      exec: git.exec,
+      window: () => ({ active: true }),
+      watchFolder: () => {
+        watches++;
+        const gate = makeDeferred();
+        return { then: gate.promise.then.bind(gate.promise), cancel: () => { cancelled++; } };
+      },
+      ...(name === "sidebar-spaces"
+        ? { spaces: () => [localSpace("/repo")] }
+        : {
+            agents: () => [{ address: "t1", status: "idle", pane: "p1" }],
+            panes: () => [{ pane: "p1", cwd: "/repo" }],
+          }),
+    });
+    if (name === "sidebar-agents") {
+      p.instance.gitPlaces = p.instance.places(p.herdr.agents(), p.herdr.panes(), null);
+    }
+
+    // Initially "full": scans and (for spaces) starts a watch.
+    await poll(p);
+    const key = keyOf(null, "/repo");
+    assert.ok(git.calls.length > 0);
+    assert.ok(key in p.instance.git);
+    if (name === "sidebar-spaces") assert.equal(watches, 1);
+
+    // Toggle to "off": clears cached state, cancels watch, runs zero git commands.
+    const callsBefore = git.calls.length;
+    store.setShared(PATH_MODES, { "/repo": "off" });
+    if (name === "sidebar-agents") {
+      p.instance.gitPlaces = p.instance.places(p.herdr.agents(), p.herdr.panes(), null);
+    }
+    await poll(p);
+    assert.equal(git.calls.length, callsBefore);
+    assert.equal(key in p.instance.git, false);
+    assert.equal(key in p.instance.gitRecords, false);
+    if (name === "sidebar-spaces") {
+      assert.equal(cancelled, 1);
+      assert.equal(watches, 1);
+    }
+
+    // Direct checkGit guard is also fail-closed.
+    const { checkGit } = p.vm.moduleImports.get(new URL(`../mods/${name}/shared.js`, import.meta.url).href);
+    const results = new Map();
+    const res = await checkGit(key, { on: null, cwd: "/repo" }, null, { walk: true, results });
+    assert.equal(res, null);
+    assert.equal(results.size, 0);
+    assert.equal(git.calls.length, callsBefore);
+  });
+
+  test(`${name}: path mode "refs" skips git status even when showChanges is true and respects nested "full"`, async () => {
+    const store = sharedStore();
+    store.setShared(SHOW_CHANGES, true);
+    store.setShared(PATH_MODES, {
+      "/repo": "refs",
+      "/repo/active": "full",
+    });
+    const statusCwds = [];
+    const allCwds = [];
+    const git = responds();
+    const p = panel(name, store, {
+      window: () => ({ active: true }),
+      exec: async (cmd, args, opts) => {
+        allCwds.push([opts.cwd, args.join(" ")]);
+        if (args.includes("status")) statusCwds.push(opts.cwd);
+        return git.exec(cmd, args, opts);
+      },
+      ...(name === "sidebar-spaces"
+        ? { spaces: () => [localSpace("/repo"), { id: "s2", folder: "/repo/active", tabs: [{ id: "t2" }] }] }
+        : {
+            agents: () => [
+              { address: "t1", status: "idle", pane: "p1" },
+              { address: "t2", status: "idle", pane: "p2" },
+            ],
+            panes: () => [
+              { pane: "p1", cwd: "/repo" },
+              { pane: "p2", cwd: "/repo/active" },
+            ],
+          }),
+    });
+    if (name === "sidebar-agents") {
+      p.instance.gitPlaces = p.instance.places(p.herdr.agents(), p.herdr.panes(), null);
+    }
+    const clock = clockFor(p);
+    await poll(p);
+
+    const refsKey = keyOf(null, "/repo");
+    const fullKey = keyOf(null, "/repo/active");
+    assert.equal(p.instance.git[refsKey].branch, "main");
+    assert.equal(p.instance.git[refsKey].upstream, "origin/main");
+    assert.equal(p.instance.git[fullKey].branch, "main");
+    assert.deepEqual(statusCwds, ["/repo/active"]);
+    assert.ok(allCwds.some(([cwd, line]) => cwd === "/repo" && line.includes("symbolic-ref")));
+
+    // Advance past dirty walk interval: /repo still never runs status, /repo/active does.
+    clock.advance(65000);
+    await poll(p);
+    assert.deepEqual(statusCwds, ["/repo/active", "/repo/active"]);
+  });
+}

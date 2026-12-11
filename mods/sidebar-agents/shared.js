@@ -29,6 +29,7 @@ export const EXPAND_TERMINALS = "sidebar.spaces.expandTerminals";
 export const SHOW_GIT_BRANCH = "sidebar.git.showBranch";
 export const SHOW_GIT_CHANGES = "sidebar.git.showChanges";
 export const SHOW_GIT_SYNC = "sidebar.git.showSync";
+export const GIT_PATH_MODES = "sidebar.git.pathModes";
 export const SHOW_PARENT_TERMINAL_IDS = "sidebar.agents.showParentTerminalIds";
 export const SHOW_CHILD_TERMINAL_IDS = "sidebar.showChildTerminalIds";
 export const EXPAND_CHILDREN = "sidebar.agents.expandChildren";
@@ -251,6 +252,49 @@ export function unreadStatuses(all, active) {
 
 export const gitKey = (on, cwd) => JSON.stringify([on ?? null, cwd]);
 
+function normalizeGitPath(path) {
+  if (typeof path !== "string") return "";
+  let s = path.replace(/\\/g, "/").replace(/\/+/g, "/");
+  if (s.length > 1 && !/^[A-Za-z]:\/$/.test(s)) s = s.replace(/\/+$/, "");
+  return s;
+}
+
+// Per-path Git mode from `sidebar.git.pathModes` ("off", "refs", or "full").
+// Optional `<machine>:<path>` keys match only that machine; longest normalized
+// prefix wins, with machine-scoped rules breaking ties over unscoped ones.
+export function gitPathMode(on, cwd) {
+  const normCwd = normalizeGitPath(cwd);
+  if (!normCwd) return "full";
+  const modes = shared(GIT_PATH_MODES);
+  if (!modes || typeof modes !== "object" || Array.isArray(modes)) return "full";
+  const machine = on ?? null;
+  let bestMode = "full";
+  let bestLen = -1;
+  let bestScoped = false;
+  for (const [rawKey, mode] of Object.entries(modes)) {
+    if (mode !== "off" && mode !== "refs" && mode !== "full") continue;
+    const colon = rawKey.indexOf(":");
+    let keyMachine = null;
+    let rawPath = rawKey;
+    if (colon >= 2 && (rawKey[colon + 1] === "/" || rawKey[colon + 1] === "\\")) {
+      keyMachine = rawKey.slice(0, colon);
+      rawPath = rawKey.slice(colon + 1);
+    }
+    if (keyMachine !== null && keyMachine !== machine) continue;
+    const normPrefix = normalizeGitPath(rawPath);
+    if (!normPrefix) continue;
+    const boundary = normPrefix.endsWith("/") ? normPrefix : `${normPrefix}/`;
+    if (normCwd !== normPrefix && !normCwd.startsWith(boundary)) continue;
+    const scoped = keyMachine !== null;
+    if (normPrefix.length > bestLen || (normPrefix.length === bestLen && scoped && !bestScoped)) {
+      bestMode = mode;
+      bestLen = normPrefix.length;
+      bestScoped = scoped;
+    }
+  }
+  return bestMode;
+}
+
 // Spaces and Agents share their answers for places they both show. A place is
 // (machine, live folder), so two machines' /repo never mix. A look can walk the
 // worktree for changed files or read only refs, which is cheaper. Unused entries
@@ -397,10 +441,15 @@ const gitUnanswered = (r, quiet) => r.code !== 0 && !quiet.test(r.stderr ?? "")
 // asks for the worktree's changed files too, `force` reads the refs even when
 // they were read a moment ago (a folder watch or live branch change).
 export async function checkGit(key, place, prev, { walk = false, force = false, since = 0, results } = {}) {
+  const mode = gitPathMode(place?.on, place?.cwd);
+  if (mode === "off") {
+    gitWorktrees.delete(key);
+    return null;
+  }
   const req = { force, since };
   for (;;) {
     prev = latestGitRecord(key, prev);
-    const full = enabled(SHOW_GIT_CHANGES) && (walk || !prev?.info?.repo);
+    const full = mode === "full" && enabled(SHOW_GIT_CHANGES) && (walk || !prev?.info?.repo);
     const flightKey = gitWorktrees.get(key) ?? key;
     const active = activeGitFlight(flightKey);
     if (!active) {
