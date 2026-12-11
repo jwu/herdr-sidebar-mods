@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-11
+
 - Spaces and Agents share one Git scan of a worktree instead of each running their own, also after Herdr restarts. When a scan of the changed files fails, the next try waits longer each time, up to 10 minutes, while the branch and sync details keep updating.
 - Git change counts use the repository's own `core.fsmonitor` setting. The README lists two Git settings that make them much faster in large repositories.
 - Turning off Git change counts skips working-tree scans while keeping branch and sync details up to date.
