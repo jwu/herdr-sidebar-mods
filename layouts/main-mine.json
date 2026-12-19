@@ -57,10 +57,7 @@
           "id": "sidebar-footer",
           "type": "block",
           "content": {
-            "mod": "sheet-side",
-            "props": {
-              "part": "foot"
-            }
+            "mod": "sidebar-workspace-status"
           },
           "size": {
             "px": 32
@@ -204,10 +201,6 @@
     }
   ],
   "background": "chrome",
-  "theme": {
-    "light": "paper",
-    "dark": "one-half-dark"
-  },
   "divider": {
     "width": 1,
     "color": "border"

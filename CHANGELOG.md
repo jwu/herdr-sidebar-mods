@@ -6,6 +6,10 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- See the current machine or IP and Git branch in the sidebar footer, and open Herdr Settings there.
+- The bundled `main-mine` layout now follows your global theme. Choose `terminals-one-half-dark` for a terminal-only layout.
+- Run `sh scripts/install.sh` to install the full bundle while keeping existing layouts and themes.
+
 ## 0.21.0 - 2026-12-11
 
 - Spaces and Agents share one Git scan of a worktree instead of each running their own, also after Herdr restarts. When a scan of the changed files fails, the next try waits longer each time, up to 10 minutes, while the branch and sync details keep updating.

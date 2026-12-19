@@ -33,7 +33,8 @@ jobs:
             [ -n "$prev" ] && printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$prev" "$GITHUB_REF_NAME"
           } > notes.md
           name="herdr-ultimate-sidebar-$GITHUB_REF_NAME"
-          mkdir -p "dist/$name"
+          mkdir -p "dist/$name/scripts"
+          cp scripts/install.sh "dist/$name/scripts/"
           cp -R mods layouts themes README.md LICENSE CHANGELOG.md "dist/$name/"
           tar -czf "$name.tar.gz" -C dist "$name"
           sha256sum "$name.tar.gz" > SHA256SUMS

@@ -42,17 +42,18 @@ In your personal layout, set `content.pane.header.content.mod` to `pane-header` 
 
 ### Ready-to-use layout
 
-The bundled `main-mine` layout requires Herdr App 0.1.19 or later and the four mods below. It includes a custom tab bar and pane header, the native machine menu, and 8 px gaps between panes and around the work area. It defaults to One Half Dark in dark mode and Herdr’s Paper theme in light mode.
+The bundled `main-mine` layout requires Herdr App 0.1.19 or later. It follows your global theme and includes a custom tab bar and pane header, the native machine menu, and 8 px gaps between panes and around the work area. The footer shows the machine name or IP, Git branch, and a shortcut to Herdr Settings. In a narrow sidebar, hover over the machine icon for details.
+
+Run these commands from the project or unpacked release directory to install all five mods, both layouts, and One Half Dark.
 
 ```sh
-mkdir -p ~/.config/herdr-app/mods ~/.config/herdr-app/layouts ~/.config/herdr-app/themes
-cp -R mods/sidebar-spaces mods/sidebar-agents mods/pane-header mods/sheet-tabs-mine ~/.config/herdr-app/mods/
-cp -n themes/one-half-dark.json ~/.config/herdr-app/themes/
-cp -n layouts/main-mine.json ~/.config/herdr-app/layouts/
+sh scripts/install.sh
 herdr-app do layout.switch '{"name":"main-mine"}'
 ```
 
-`cp -n` keeps an existing layout or theme with the same name. To try the updated bundled layout alongside yours, copy it to a fresh filename in `layouts/` and switch to that name. To use One Half Dark with an existing layout, copy the theme file and select `one-half-dark` in Herdr’s theme picker.
+For a terminal-only view without a sidebar, switch to `terminals-one-half-dark`. It uses One Half Dark by default.
+
+The installer updates the bundled mods and keeps any existing layout or theme with the same name. To try the updated bundled layout alongside yours, copy it to a fresh filename in `layouts/` and switch to that name. To use One Half Dark with an existing layout, copy the theme file and select `one-half-dark` in Herdr’s theme picker.
 
 ## Features
 
