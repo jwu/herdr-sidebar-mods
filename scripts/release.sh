@@ -35,7 +35,8 @@ node -e '
   process.exit(1);' "$v" "$cur" || die "$v is not newer than the current $cur"
 node scripts/changelog.mjs unreleased >/dev/null || die "write the release's entries under ## Unreleased in CHANGELOG.md first"
 
-restore() { git checkout -q -- CHANGELOG.md $FILES; }
+GALLERY_FILES="packages/ultimate-spaces/mods/sidebar-spaces/update.js packages/ultimate-agents/mods/sidebar-agents/update.js"
+restore() { git checkout -q -- CHANGELOG.md $FILES $GALLERY_FILES; }
 trap 'restore; echo "release: failed; files restored" >&2' EXIT
 
 for f in $FILES; do
@@ -45,6 +46,7 @@ for f in $FILES; do
     if (s === t && !s.includes(`VERSION = "${v}"`)) process.exit(1);
     fs.writeFileSync(f, t);' "$f" "$v" || die "could not set VERSION in $f"
 done
+for f in $GALLERY_FILES; do cp "${f#packages/*/}" "$f"; done
 node scripts/changelog.mjs cut "$v"
 
 log=$(mktemp)
@@ -56,7 +58,7 @@ else
   echo "release: herdr-app not found; skipped herdr-app check" >&2
 fi
 
-git add CHANGELOG.md $FILES
+git add CHANGELOG.md $FILES $GALLERY_FILES
 git commit -q -m "Release v$v"
 git tag -a "v$v" -m "v$v"
 trap - EXIT

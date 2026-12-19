@@ -141,6 +141,8 @@ To speed up change counts and `git status`, try `git config feature.manyFiles tr
 
 ### Add panels to your own layout
 
+For a single panel, give your agent the [Ultimate Spaces](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces) or [Ultimate Agents](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-agents) folder and ask it to add the panel to a copy of your layout. Each folder includes the mod, its recipe and a preview.
+
 The two sidebar panels require **Herdr App 0.1.16 or later**. Run these commands from a clone or an extracted release. To install just one panel, omit the other mod from the copy command and leave its layout block unchanged.
 
 ```sh

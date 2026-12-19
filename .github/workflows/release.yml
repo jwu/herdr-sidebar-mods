@@ -34,6 +34,7 @@ jobs:
           } > notes.md
           name="herdr-ultimate-sidebar-$GITHUB_REF_NAME"
           mkdir -p "dist/$name/scripts" "dist/$name/docs/demos"
+          cp docs/sidebar-*.png "dist/$name/docs/"
           cp docs/demos/*.gif "dist/$name/docs/demos/"
           cp scripts/install.sh "dist/$name/scripts/"
           cp -R mods layouts themes README.md LICENSE CHANGELOG.md "dist/$name/"

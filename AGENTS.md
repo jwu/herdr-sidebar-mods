@@ -5,6 +5,9 @@
 - `shared.js`, `settings.js` and `update.js` are identical in
   `mods/sidebar-spaces/` and `mods/sidebar-agents/`. Edit one, copy it to the
   other (a test fails otherwise).
+- After editing either sidebar panel, run `node scripts/gallery.mjs` and
+  commit the generated `packages/ultimate-*/mods/` files. Edit each
+  package’s `RECIPE.md` and `preview.png` separately when needed.
 - Every user-visible change adds a line under `## Unreleased` in
   `CHANGELOG.md`, written for the person using the sidebar (what they see or
   can do), not the code.
