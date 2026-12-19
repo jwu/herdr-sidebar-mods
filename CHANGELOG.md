@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- View each README animation below its description without scrolling sideways.
+
 ## 0.22.1 - 2026-12-19
 
 - The README now shows how to install the full layout and includes animated previews of Spaces and Agents with links to full videos.

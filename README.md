@@ -32,15 +32,23 @@ These animations show the sidebar up close. Click an animation to watch the full
 
 Each machine has its own list of workspaces. If you run the same project on two machines, check the machine name, branch, and port before opening a terminal. Expand a workspace to inspect its terminals and their children.
 
-#### Machine load, Git status, and ports
+#### Machine load and connection status
 
-| [Machine load](https://jwu.github.io/public/herdr/machine.mp4) | [Git status](https://jwu.github.io/public/herdr/git.mp4) | [Listening ports](https://jwu.github.io/public/herdr/port.mp4) |
-| --- | --- | --- |
-| [<img src="docs/demos/machine.gif" alt="Connection indicator, CPU history, and memory bar" width="420">](https://jwu.github.io/public/herdr/machine.mp4) | [<img src="docs/demos/git.gif" alt="Branch two commits ahead and one behind its upstream" width="420">](https://jwu.github.io/public/herdr/git.mp4) | [<img src="docs/demos/port.gif" alt="Port 4018 appears under Blog when the preview server starts" width="420">](https://jwu.github.io/public/herdr/port.mp4) |
+The connection dot is green when connected, yellow while connecting, and red when unreachable. The CPU graph and memory bar turn yellow at 70% and red at 85%. On macOS, click the coffee cup beside **Local** to prevent idle sleep.
 
-- **Machines.** The connection dot is green when connected, yellow while connecting, and red when unreachable. The CPU graph and memory bar turn yellow at 70% and red at 85%. On macOS, click the coffee cup beside **Local** to prevent idle sleep.
-- **Git.** In `main ▸ origin`, `main` is the branch and `origin` is the remote. `*3` means three changed files. `↑2 ↓1` means two commits ahead of the upstream and one behind. A red cross counts files with merge conflicts.
-- **Ports.** Start a preview server and its port appears under the workspace on the next refresh. Click a local port to open it in your browser. Click a remote port to copy the host and port.
+[<img src="docs/demos/machine.gif" alt="Connection indicator, CPU history, and memory bar" width="480">](https://jwu.github.io/public/herdr/machine.mp4)
+
+#### Git status
+
+In `main ▸ origin`, `main` is the branch and `origin` is the remote. `*3` means three changed files. `↑2 ↓1` means two commits ahead of the upstream and one behind. A red cross counts files with merge conflicts.
+
+[<img src="docs/demos/git.gif" alt="Branch two commits ahead and one behind its upstream" width="480">](https://jwu.github.io/public/herdr/git.mp4)
+
+#### Listening ports
+
+Start a preview server and its port appears under the workspace on the next refresh. Click a local port to open it in your browser. Click a remote port to copy the host and port.
+
+[<img src="docs/demos/port.gif" alt="Port 4018 appears under Blog when the preview server starts" width="480">](https://jwu.github.io/public/herdr/port.mp4)
 
 #### Drag to reorder machines and workspaces
 
@@ -52,11 +60,11 @@ The [sidebar shortcuts](#keyboard-shortcuts) follow the visible order, so draggi
 
 Click the sort button to switch between **Priority** and **Grouped by space**. Pinned agents stay at the top. Click a row to jump to its pane. A name set with **Rename** takes the place of the working folder. The heading counts agents with panes. On macOS, the Dock badge counts agents in **Needs you**, **Done**, and **Unread**.
 
-| [Switch views and track a child](https://jwu.github.io/public/herdr/agents.mp4) | [Pin, copy, open, and send back](https://jwu.github.io/public/herdr/agent-hover.mp4) |
-| --- | --- |
-| [<img src="docs/demos/agents.gif" alt="A parent shows a yellow dot while its child is working, then both turn green" width="420">](https://jwu.github.io/public/herdr/agents.mp4) | [<img src="docs/demos/agent-hover.gif" alt="Mark a conversation unread, mark it read, then pin and unpin it" width="420">](https://jwu.github.io/public/herdr/agent-hover.mp4) |
+#### Track child agents
 
 In **Priority** view, a child that needs attention can move its parent up the list. Expand the parent to see which child is waiting.
+
+[<img src="docs/demos/agents.gif" alt="A parent shows a yellow dot while its child is working, then both turn green" width="480">](https://jwu.github.io/public/herdr/agents.mp4)
 
 | Section | What to look for |
 | --- | --- |
@@ -66,7 +74,11 @@ In **Priority** view, a child that needs attention can move its parent up the li
 | **Working** | A **spinning yellow ring** marks an agent that is still running. |
 | **Idle** | An empty circle marks an agent waiting for the next message. |
 
+#### Mark and pin conversations
+
 Hover over a top-level row to pin it. On an idle agent, click the crossed-out eye to mark the conversation unread. The mark appears in Agents, Spaces, and the pane header. Click the check on one row or the double check on the **Unread** heading to clear it. A new turn always clears the mark.
+
+[<img src="docs/demos/agent-hover.gif" alt="Mark a conversation unread, mark it read, then pin and unpin it" width="480">](https://jwu.github.io/public/herdr/agent-hover.mp4)
 
 With terminal IDs visible, hover over a parent or child to copy its address. For a background child, **Keep as tab** opens a tab you can inspect. Use **Send back** in the pane header to return it to the background. The child keeps running under its parent. **Close terminal** stops the child and adds a finished terminal record to the machine’s trash.
 
