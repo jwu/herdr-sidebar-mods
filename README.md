@@ -1,12 +1,131 @@
 # Herdr Ultimate Sidebar
 
-Herdr Ultimate Sidebar replaces the built-in Spaces and Agents panels with a sidebar that shows machine load, Git status, listening ports, and agent activity at a glance. Install either panel on its own or use both together.
+Use **Spaces** to find a project across machines. Use **Agents** to find the session waiting for your answer. Both panels work independently in [Herdr](https://herdr.dev/), or you can install the full layout with a tab bar, pane headers, and a workspace footer.
 
-![Herdr Ultimate Sidebar](preview.png)
+[Install](#install) · [Spaces](#spaces) · [Agents](#agents) · [Sidebar settings](#sidebar-settings) · [Large repositories](#large-repositories)
+
+![Two Pi sessions in Herdr with local workspaces, expanded child agents, and status indicators on the tabs](https://jwu.github.io/public/herdr/workspace.webp)
 
 ## Install
 
-Requires Herdr app 0.1.16 or newer. Run these commands from a clone of this repository or an extracted [GitHub Release](https://github.com/jwu/herdr-sidebar-mods/releases).
+### Ready-to-use layout
+
+For the layout above, use **Herdr App 0.1.19 or later**. Download and extract the [latest release](https://github.com/jwu/herdr-sidebar-mods/releases/latest) or clone this repository. From the extracted directory or repository root, run:
+
+```sh
+sh scripts/install.sh
+herdr-app do layout.switch '{"name":"main-mine"}'
+```
+
+The installer updates all five mods and adds two layouts and the One Half Dark theme. It keeps existing layouts and themes with the same names. To try a newer bundled layout alongside your own, copy the bundled JSON file into `~/.config/herdr-app/layouts/` under a new name and switch to that name.
+
+- `main-mine` follows your global theme. Choose `one-half-dark` in Herdr’s theme picker to match the screenshot. The layout keeps the native machine menu and leaves an 8 px gap between panes and around the work area.
+- `terminals-one-half-dark` hides the sidebar and uses One Half Dark by default.
+
+Prefer your existing layout? [Install just the sidebar panels](#add-panels-to-your-own-layout) or [add the pane header](#optional-pane-header).
+
+## Features
+
+These animations show the sidebar up close. Click an animation to watch the full window in action. The agent examples use Pi with the One Half Dark theme.
+
+### Spaces
+
+Each machine has its own list of workspaces. If you run the same project on two machines, check the machine name, branch, and port before opening a terminal. Expand a workspace to inspect its terminals and their children.
+
+#### Machine load, Git status, and ports
+
+| [Machine load](https://jwu.github.io/public/herdr/machine.mp4) | [Git status](https://jwu.github.io/public/herdr/git.mp4) | [Listening ports](https://jwu.github.io/public/herdr/port.mp4) |
+| --- | --- | --- |
+| [<img src="docs/demos/machine.gif" alt="Connection indicator, CPU history, and memory bar" width="420">](https://jwu.github.io/public/herdr/machine.mp4) | [<img src="docs/demos/git.gif" alt="Branch two commits ahead and one behind its upstream" width="420">](https://jwu.github.io/public/herdr/git.mp4) | [<img src="docs/demos/port.gif" alt="Port 4018 appears under Blog when the preview server starts" width="420">](https://jwu.github.io/public/herdr/port.mp4) |
+
+- **Machines.** The connection dot is green when connected, yellow while connecting, and red when unreachable. The CPU graph and memory bar turn yellow at 70% and red at 85%. On macOS, click the coffee cup beside **Local** to prevent idle sleep.
+- **Git.** In `main ▸ origin`, `main` is the branch and `origin` is the remote. `*3` means three changed files. `↑2 ↓1` means two commits ahead of the upstream and one behind. A red cross counts files with merge conflicts.
+- **Ports.** Start a preview server and its port appears under the workspace on the next refresh. Click a local port to open it in your browser. Click a remote port to copy the host and port.
+
+#### Drag to reorder machines and workspaces
+
+The [sidebar shortcuts](#keyboard-shortcuts) follow the visible order, so dragging `editor` from second to first changes its shortcut from `Ctrl+2` to `Ctrl+1`.
+
+[<img src="docs/demos/reorder.gif" alt="Drag build-box above Local, select editor with Ctrl+2, then drag editor above docs and select it with Ctrl+1" width="480">](https://jwu.github.io/public/herdr/reorder.mp4)
+
+### Agents
+
+Click the sort button to switch between **Priority** and **Grouped by space**. Pinned agents stay at the top. Click a row to jump to its pane. A name set with **Rename** takes the place of the working folder. The heading counts agents with panes. On macOS, the Dock badge counts agents in **Needs you**, **Done**, and **Unread**.
+
+| [Switch views and track a child](https://jwu.github.io/public/herdr/agents.mp4) | [Pin, copy, open, and send back](https://jwu.github.io/public/herdr/agent-hover.mp4) |
+| --- | --- |
+| [<img src="docs/demos/agents.gif" alt="A parent shows a yellow dot while its child is working, then both turn green" width="420">](https://jwu.github.io/public/herdr/agents.mp4) | [<img src="docs/demos/agent-hover.gif" alt="Mark a conversation unread, mark it read, then pin and unpin it" width="420">](https://jwu.github.io/public/herdr/agent-hover.mp4) |
+
+In **Priority** view, a child that needs attention can move its parent up the list. Expand the parent to see which child is waiting.
+
+| Section | What to look for |
+| --- | --- |
+| **Needs you** | A red exclamation mark flags a question or approval request. |
+| **Done** | A green dot means the agent has replied. A **solid yellow dot** means the parent has replied and a child is still working. |
+| **Unread** | A reply you marked for later. You can choose the dot color in settings. |
+| **Working** | A **spinning yellow ring** marks an agent that is still running. |
+| **Idle** | An empty circle marks an agent waiting for the next message. |
+
+Hover over a top-level row to pin it. On an idle agent, click the crossed-out eye to mark the conversation unread. The mark appears in Agents, Spaces, and the pane header. Click the check on one row or the double check on the **Unread** heading to clear it. A new turn always clears the mark.
+
+With terminal IDs visible, hover over a parent or child to copy its address. For a background child, **Keep as tab** opens a tab you can inspect. Use **Send back** in the pane header to return it to the background. The child keeps running under its parent. **Close terminal** stops the child and adds a finished terminal record to the machine’s trash.
+
+### Tabs and pane headers
+
+<img src="https://jwu.github.io/public/herdr/tabs.webp" alt="Tests is working and Docs has a reply, even with the sidebar hidden" width="520">
+
+With the sidebar hidden, `sheet-tabs-mine` still shows activity on each tab. Drag a tab left or right and release it on another tab to reorder it within the current workspace. For example, drag **Docs** onto **Tests** to put **Docs** second. The tab bar also remembers the **Files** or **Changes** panel for each workspace.
+
+![Pane header with a custom name, terminal ID, working directory, and preview port](https://jwu.github.io/public/herdr/addresses.webp)
+
+Click the short ID in `pane-header` to copy the full terminal address, including the machine name for a remote session. For example, run `hc read t1 --lines 100` to inspect recent output from the preview server above. On Herdr App 0.1.17 or later, a name set with **Rename** takes precedence over the program name.
+
+The [workspace footer](https://jwu.github.io/public/herdr/footer.webp) shows the current machine or IP address and Git branch. Hover over the machine icon in a narrow sidebar for details. The gear opens Herdr’s global settings.
+
+## Usage
+
+### Sidebar settings
+
+Click the sliders beside **Spaces**. If your layout only has **Agents**, look beside its sort button.
+
+<a href="https://jwu.github.io/public/herdr/settings-entry.webp"><img src="https://jwu.github.io/public/herdr/settings-entry.webp" alt="Sliders button next to Spaces" width="68.7%"></a> <a href="https://jwu.github.io/public/herdr/settings.webp"><img src="https://jwu.github.io/public/herdr/settings.webp" alt="General, Spaces, Agents, and Updates settings" width="30%"></a>
+
+- **General** controls status icons, Git information, and terminal IDs.
+- **Spaces** controls machine load, listening ports, and the macOS coffee cup.
+- **Agents** controls sorting, child expansion, and unread color. **Clear unread when** determines whether returning to an agent clears its mark.
+- **Updates** checks GitHub’s public releases API every six hours. A newer release triggers a one-time notification and a dot on the settings button. Open **Updates** for the release link and instructions you can copy to an agent. The check sends no workspace data and installs nothing. Disable **Check for updates automatically** to use **Check now** on demand.
+
+### Keyboard shortcuts
+
+Map `Ctrl+1` through `Ctrl+9` to `sidebar-spaces.pick1` through `sidebar-spaces.pick9` under `layout:sidebar` in `~/.config/herdr-app/keys.json`. The shortcuts follow the visible order even after you drag a machine to a new position.
+
+On Herdr App 0.1.18 or later, bind `agent.select:1`, `agent.select:2`, and so on to follow the Agents list, including pinned agents. Spaces adds **Sidebar settings** and **Keep this Mac awake (toggle)** to the command palette. Agents adds **Sort agents by priority** and **Group agents by space**.
+
+### Large repositories
+
+On Herdr App 0.1.18 or later, the sidebar pauses machine, port, and Git polling while the window is hidden or minimized.
+
+To skip working-tree scans but keep branch and sync information, add `sidebar.git.pathModes` to `~/.config/herdr-app/shared.json`. The longest matching path prefix wins. Prefix a path with a machine name to limit the rule to that machine.
+
+```json
+{
+  "sidebar.git.pathModes": {
+    "/srv/monorepo": "refs",
+    "/srv/monorepo/packages/app": "full",
+    "vps:/srv/archive": "off"
+  }
+}
+```
+
+Here, `refs` reads the branch, upstream, and ahead/behind counts. The nested `app` directory uses `full`, the default, which includes working-tree changes. On `vps`, `off` disables Git commands and folder watches for the archive.
+
+To speed up change counts and `git status`, try `git config feature.manyFiles true` in the repository. It enables a smaller index and an untracked directory cache. On macOS or Windows, `git config core.fsmonitor true` lets Git watch for file changes. The sidebar respects the repository’s `core.fsmonitor` setting.
+
+## Manual installation
+
+### Add panels to your own layout
+
+The two sidebar panels require **Herdr App 0.1.16 or later**. Run these commands from a clone or an extracted release. To install just one panel, omit the other mod from the copy command and leave its layout block unchanged.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods
@@ -16,18 +135,24 @@ herdr-app do layout.clone '{"name":"main","as":"sidebar"}'
 
 In `~/.config/herdr-app/layouts/sidebar.json`, replace the `spaces` block’s `content` with `{ "mod": "sidebar-spaces" }` and the `agents` block’s `content` with `{ "mod": "sidebar-agents" }`. Keep the sidebar block’s `"id": "sidebar"`.
 
-On Herdr App 0.1.19 and later, cloning the current `main` gives you the native tab style, where the active tab joins the terminal surface. To bring that style to an older personal setup, clone the current `main` under a fresh name and make the same two substitutions. Keep the `sheet-tabs` block and the pane frame from the new layout so they share the same surface.
+Activate the edited layout:
+
+```sh
+herdr-app do layout.switch '{"name":"sidebar"}'
+```
+
+On Herdr App 0.1.19 or later, the active tab in the default `main` layout joins the terminal surface. To get that style in an older setup, clone the current `main` under a fresh name, make the same substitutions, and keep its `sheet-tabs` block and pane frame.
 
 ### Optional pane header
 
-`pane-header` shows the program icon, pane name, short `hc` terminal ID, and working directory. On Herdr App 0.1.17 and later, names set with **Rename** take precedence. Click the ID to copy the full address, including the machine name for a remote terminal. For example, ask an agent to run `hc read t7 --lines 100` to see the pane’s recent output. A child terminal with a live parent also has a **Send back** button that parks the child.
+To add [terminal IDs and child controls](#tabs-and-pane-headers) to an existing layout, copy the mod from a clone or extracted release.
 
 ```sh
 mkdir -p ~/.config/herdr-app/mods
 cp -R mods/pane-header ~/.config/herdr-app/mods/
 ```
 
-In your personal layout, set `content.pane.header.content.mod` to `pane-header` on the block whose `content.tab` is `"active"`. On Herdr App 0.1.19 and later, keep or add `"program_background": true` inside `header` so the header follows the program’s background when Herdr provides one. If the block has no pane header, add this to its `content` object alongside `"tab": "active"`.
+In your personal layout, set `content.pane.header.content.mod` to `pane-header` on the block whose `content.tab` is `"active"`. On Herdr App 0.1.19 and later, keep or add `"program_background": true` inside `header` so the header follows the program’s background when Herdr provides one. If the block has no pane header, add the following entry alongside `"tab": "active"`.
 
 ```json
 "pane": {
@@ -39,62 +164,6 @@ In your personal layout, set `content.pane.header.content.mod` to `pane-header` 
   }
 }
 ```
-
-### Ready-to-use layout
-
-The bundled `main-mine` layout requires Herdr App 0.1.19 or later. It follows your global theme and includes a custom tab bar and pane header, the native machine menu, and 8 px gaps between panes and around the work area. The footer shows the machine name or IP, Git branch, and a shortcut to Herdr Settings. In a narrow sidebar, hover over the machine icon for details.
-
-Run these commands from the project or unpacked release directory to install all five mods, both layouts, and One Half Dark.
-
-```sh
-sh scripts/install.sh
-herdr-app do layout.switch '{"name":"main-mine"}'
-```
-
-For a terminal-only view without a sidebar, switch to `terminals-one-half-dark`. It uses One Half Dark by default.
-
-The installer updates the bundled mods and keeps any existing layout or theme with the same name. To try the updated bundled layout alongside yours, copy it to a fresh filename in `layouts/` and switch to that name. To use One Half Dark with an existing layout, copy the theme file and select `one-half-dark` in Herdr’s theme picker.
-
-## Features
-
-- **Spaces**
-  - See CPU and memory usage for each local or remote machine.
-  - See Git branches, upstreams, and worktree status next to each space.
-  - Expand child terminals and see listening ports for each space.
-
-  <img src="docs/spaces.webp" alt="Spaces panel showing machine load, Git branches, child terminals, and listening ports" width="340">
-
-- **Agents**
-  - See how many agents have panes in the Agents heading, and see status, working folder, and Git context in each row.
-  - Sort and pin agents, and expand child sessions.
-  - Mark an agent you looked at as unread to come back to it later.
-  - See the number of blocked, finished, or unread agents on the macOS Dock badge.
-
-  <img src="docs/agents.webp" alt="Agents panel showing agent rows, child sessions, and Git status" width="340">
-
-## Usage
-
-- Drag machine headers to reorder them. To make `Ctrl+1` through `Ctrl+9` follow the visible Spaces order, map them to `sidebar-spaces.pick1` through `sidebar-spaces.pick9` under `layout:sidebar` in `~/.config/herdr-app/keys.json`.
-- Click a listening port to open it locally or copy its address if it’s on a remote machine.
-- Click the sliders icon in the **Spaces** header to open Sidebar settings. If the current layout has **Agents** and no `sidebar-spaces` block, the sliders icon appears beside the Agents sort button.
-- Click the coffee cup in the **Local** header to keep your Mac awake.
-- On Herdr App 0.1.18 and later:
-  - To jump to agents in the order the Agents panel lists them, bind keys to `agent.select:1`, `agent.select:2`, and so on in `keys.json`. Pinned agents come first.
-  - Spaces adds **Sidebar settings** and **Keep this Mac awake (toggle)** to the command palette. Agents adds **Sort agents by priority** and **Group agents by space**.
-  - The sidebar stops polling machines, ports, and Git while the window is minimized or hidden.
-- A pane renamed with **Rename** shows its name in the Agents panel instead of its folder.
-- Every 6 hours the sidebar asks GitHub's public releases API whether a newer release is out. Nothing about you is sent, and nothing is downloaded or installed. When there is one, a toast appears once and the Sidebar settings button shows a dot. **Updates** in Sidebar settings links the release and copies a line you can give your agent to update the mods. Turn off **Check for updates automatically** to stop automatic checks. You can still use **Check now**.
-- Hover an idle agent and click the crossed-out eye to mark it unread. It moves to the **Unread** section and shows an unread dot in Agents, Spaces, and the pane header. Click the check on its row, or the double check on the Unread heading, to mark it read. A new turn always clears the mark. In Sidebar settings, **Clear unread when** chooses whether leaving the agent and coming back also clears it, and **Unread color** picks its color.
-- In a large repository, two Git settings make the sidebar's change counts, and your own `git status`, much faster. Run them in the repository: `git config feature.manyFiles true` (a smaller index and a cache of untracked folders) and, on macOS or Windows, `git config core.fsmonitor true` (Git watches the files instead of checking each one). The sidebar uses the repository's own `core.fsmonitor` setting.
-- To limit Git scanning for specific folders or large monorepos, set `sidebar.git.pathModes` in `~/.config/herdr-app/shared.json` as a map of path prefixes to `"off"` (no Git commands or folder watches), `"refs"` (branch, upstream, and ahead/behind only, without working-tree `git status`), or `"full"` (default). Prefix a path with `<machine>:` to match a single remote machine; the longest matching prefix wins:
-
-  ```json
-  "sidebar.git.pathModes": {
-    "/srv/monorepo": "refs",
-    "/srv/monorepo/packages/app": "full",
-    "vps:/srv/archive": "off"
-  }
-  ```
 
 ## License
 

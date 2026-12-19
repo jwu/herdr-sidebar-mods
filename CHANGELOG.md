@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- The README now shows how to install the full layout and includes animated previews of Spaces and Agents with links to full videos.
+
 ## 0.22.0 - 2026-12-19
 
 - See the current machine or IP and Git branch in the sidebar footer, and open Herdr Settings there.
