@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- Read the installation and configuration guide in Simplified Chinese from the README or a release archive.
+
 - Download Ultimate Spaces or Ultimate Agents separately from the repository’s `packages` folder to use in your own layout.
 - Preview Spaces and Agents side by side in the README with a simulated setup of 32 agents across eight machines.
 

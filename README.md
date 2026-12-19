@@ -1,5 +1,7 @@
 # Herdr Ultimate Sidebar
 
+**English** · [简体中文](README.zh-CN.md)
+
 Run [Herdr](https://herdr.dev/) across multiple machines? Use **Spaces** to find the right checkout by host, branch and port. Use **Agents** to see which session needs an answer, even when it’s a child working in the background.
 
 [Install](#install) · [Spaces](#spaces) · [Agents](#agents) · [Sidebar settings](#sidebar-settings) · [Large repositories](#large-repositories)
