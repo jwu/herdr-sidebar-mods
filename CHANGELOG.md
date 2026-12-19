@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.22.0 - 2026-12-19
+
 - See the current machine or IP and Git branch in the sidebar footer, and open Herdr Settings there.
 - The bundled `main-mine` layout now follows your global theme. Choose `terminals-one-half-dark` for a terminal-only layout.
 - Run `sh scripts/install.sh` to install the full bundle while keeping existing layouts and themes.
