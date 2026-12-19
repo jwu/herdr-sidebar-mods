@@ -1,16 +1,20 @@
 # Herdr Ultimate Sidebar
 
-Use **Spaces** to find a project across machines. Use **Agents** to find the session waiting for your answer. Both panels work independently in [Herdr](https://herdr.dev/), or you can install the full layout with a tab bar, pane headers, and a workspace footer.
+Run [Herdr](https://herdr.dev/) across multiple machines? Use **Spaces** to find the right checkout by host, branch and port. Use **Agents** to see which session needs an answer, even when it’s a child working in the background.
 
 [Install](#install) · [Spaces](#spaces) · [Agents](#agents) · [Sidebar settings](#sidebar-settings) · [Large repositories](#large-repositories)
 
-![Two Pi sessions in Herdr with local workspaces, expanded child agents, and status indicators on the tabs](https://jwu.github.io/public/herdr/workspace.webp)
+[![Ultimate Sidebar showing 32 agents across 8 machines with simulated data. Open the full panel view.](docs/sidebar-wide.png)](docs/sidebar-full.png)
+
+[See all eight machines](docs/sidebar-full.png) · [See the full Herdr window](https://jwu.github.io/public/herdr/workspace.webp)
+
+The demo uses simulated data and shows both panels side by side for comparison. The bundled layout puts Spaces above Agents. You can also [add either panel to your own layout](#add-panels-to-your-own-layout).
 
 ## Install
 
 ### Ready-to-use layout
 
-For the layout above, use **Herdr App 0.1.19 or later**. Download and extract the [latest release](https://github.com/jwu/herdr-sidebar-mods/releases/latest) or clone this repository. From the extracted directory or repository root, run:
+For the full sidebar, tab bar, pane headers and workspace footer, use **Herdr App 0.1.19 or later**. Download and extract the [latest release](https://github.com/jwu/herdr-sidebar-mods/releases/latest) or clone this repository. From the extracted directory or repository root, run:
 
 ```sh
 sh scripts/install.sh

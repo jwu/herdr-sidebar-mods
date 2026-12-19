@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- Preview Spaces and Agents side by side in the README with a simulated setup of 32 agents across eight machines.
+
 - View each README animation below its description without scrolling sideways.
 
 ## 0.22.1 - 2026-12-19
