@@ -186,8 +186,9 @@ test("both settings dialogs open GitHub links on click even with automatic check
     assert.ok(byId(body, "github-feedback"));
     assert.equal(byId(body, "github-star"), undefined);
     const star = byId(header, "github-star");
-    assert.equal(textOf(star), "Star on GitHub");
+    assert.equal(textOf(star), "Star");
     assert.ok(icons.includes(`mods/${mod}/star.svg`));
+    assert.ok(icons.includes(`mods/${mod}/mark-github.svg`));
     uiState(star).handlers.on_click({}, cx);
     uiState(byId(dialog, "github-feedback")).handlers.on_click({}, cx);
     assert.deepEqual(urls, [
