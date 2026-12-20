@@ -6,14 +6,15 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
-- Find Ultimate Sidebar and its panels in the Herdr Gallery by searching for “Multi Agent”, “Multi Space” or “Multi Machine”.
+- After the Herdr Gallery refreshes its index, search for “Multi Agent”, “Multi Space” or “Multi Machine” to find Ultimate Sidebar and its panels.
 - In short windows, the settings dialog now scrolls so you can reach Updates and Done.
 - Click **Star on** beside the GitHub logo in the settings header to open the repository or start a public issue from **Updates → Give feedback**.
 - Copy an install prompt from either README to try the full layout or a single panel and learn how to switch back.
 - Read the installation and configuration guide in Simplified Chinese from the README or a release archive.
 - Download Ultimate Spaces or Ultimate Agents separately from the repository’s `packages` folder to use in your own layout.
+- Preview the full `main-mine` window in the Gallery and see how its five mods fit together in the layout recipe.
+- Shared GitHub links now show a preview of the sidebar with simulated data.
 - Preview Spaces and Agents side by side in the README with a simulated setup of 32 agents across eight machines.
-
 - View each README animation below its description without scrolling sideways.
 
 ## 0.22.1 - 2026-12-19
