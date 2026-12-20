@@ -4,6 +4,8 @@
 
 在多台机器上同时跑着一批编程 Agent，怎么找到刚才改代码的那个终端？在 [Herdr 桌面版](https://herdr.dev/) 里，用 **Spaces** 按机器、分支和端口找项目，用 **Agents** 看谁在等你回答。后台子任务需要确认时，展开父会话就能找到它。
 
+[我的 Herdr 配置](https://jwu.github.io/setup/herdr/)里有侧栏操作演示。[多 Agent 工作流](https://jwu.github.io/wiki/pi-herdr/)演示了如何在侧栏里跟踪两轮代码审查。
+
 **试用完整布局** · [Herdr App](https://herdr.dev/) 0.1.19+ · [只装一个面板](#安装) · [手动安装](#使用完整布局)
 
 在运行 Herdr App 的机器上，把下面这段话复制给编程 Agent：

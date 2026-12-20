@@ -4,6 +4,8 @@
 
 Run [Herdr](https://herdr.dev/) across multiple machines? Use **Spaces** to find the right checkout by host, branch and port. Use **Agents** to see which session needs an answer, even when it’s a child working in the background.
 
+[Watch two Pi agents review a change in the Agents panel](https://jwu.github.io/en/pi-herdr/). [我的 Herdr 配置](https://jwu.github.io/setup/herdr/)
+
 **Try the full layout** · [Herdr App](https://herdr.dev/) 0.1.19+ · [Just one panel](#install) · [Manual install](#ready-to-use-layout)
 
 On the machine running Herdr App, paste this into your coding agent.
