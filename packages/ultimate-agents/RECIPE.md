@@ -27,7 +27,7 @@ Click the sort button or use the command palette. Both sorts put pins first. Gro
 - Click a group heading to fold it, or a parent icon or arrow to fold its tree. Color the folded count by the strongest state, with Working ahead of Unread here. Navigating to another agent reveals it. Leave a manual fold intact until focus moves away and back.
 - Click an attached agent to focus it. Hover a renamed row for its folder. Hover a top-level row to replace age with pin controls and, when idle, a crossed-out eye to mark unread. A check clears one mark and the double check clears the Unread group. By default leaving and returning reads a mark. Manual mode waits for the check. A new turn or terminal exit clears either kind.
 - Click a background child to peek and read its reply. Hover to copy the full address, keep it as a tab or stop it. A standalone agent without a pane opens as a tab on its machine. A kept child remains in its tree and gets a separate expanded row only when pinned.
-- Sliders change status placement, Git fields, IDs, sort, child expansion, unread color and clearing, and update checks immediately. The Updates section links to the GitHub repository and new issue form. Below 160 px use numbered rows with status marks and names on hover. The bottom chevron expands the sidebar. Agent selection shortcuts follow the published order.
+- Sliders change status placement, Git fields, IDs, sort, child expansion, unread color and clearing, and update checks immediately. The settings header links to the GitHub repository and Updates links to the new issue form. Below 160 px use numbered rows with status marks and names on hover. The bottom chevron expands the sidebar. Agent selection shortcuts follow the published order.
 
 **Built from:**
 

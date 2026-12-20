@@ -177,8 +177,12 @@ test("both settings dialogs open GitHub links on click even with automatic check
     const urls = [];
     const cx = { open_url: url => urls.push(url) };
     const dialog = instance.render(context);
-    assert.ok(byId(dialog, "update-check"));
-    uiState(byId(dialog, "github-star")).handlers.on_click({}, cx);
+    const header = uiState(dialog).children[0];
+    const body = byId(dialog, "sidebar-settings-scroll");
+    assert.ok(byId(body, "update-check"));
+    assert.ok(byId(body, "github-feedback"));
+    assert.equal(byId(body, "github-star"), undefined);
+    uiState(byId(header, "github-star")).handlers.on_click({}, cx);
     uiState(byId(dialog, "github-feedback")).handlers.on_click({}, cx);
     assert.deepEqual(urls, [
       "https://github.com/jwu/herdr-sidebar-mods",

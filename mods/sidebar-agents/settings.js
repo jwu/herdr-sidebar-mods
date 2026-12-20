@@ -76,8 +76,6 @@ const SECTIONS = [
       .tooltip("Asks GitHub for the latest release every 6 hours."),
     updateRow,
     ui => ui.row("Ultimate Sidebar")
-      .child(ui.button("github-star", "Star on GitHub", (_e, cx) => cx.open_url(`https://github.com/${REPO}`))
-        .tooltip("Open the repository and click Star on GitHub."))
       .child(ui.button("github-feedback", "Give feedback", (_e, cx) => cx.open_url(`https://github.com/${REPO}/issues/new`))
         .tooltip("Open a new public GitHub issue to report a bug or suggest a feature.")),
   ] },
@@ -134,7 +132,9 @@ export function settingsDialog(t, overlay, cursorStyle = "cursor_pointer") {
   // Sized to fit (settingsHeight); the scrollbar is only for a window too short for that.
   return v_flex().size_full().min_h(0).bg(t.popover).text_size(13).text_color(t.foreground)
     .child(h_flex().h(HEADER_H).flex_none().px(18).items_center().border_b(1).border_color(t.border)
-      .child(div().text_size(17).font_semibold().child("Ultimate Sidebar Settings")))
+      .child(div().flex_1().min_w(0).truncate().text_size(17).font_semibold().child("Ultimate Sidebar Settings"))
+      .child(button("github-star", "Star on GitHub", (_e, cx) => cx.open_url(`https://github.com/${REPO}`))
+        .tooltip("Open the repository and click Star on GitHub.")))
     .child(v_flex().id("sidebar-settings-scroll").flex_1().min_h(0).px(18).py(BODY_PAD).gap(SECTION_GAP)
       .overflow_y_scrollbar().mode("hover")
       .children(SECTIONS.map(s => section(s.title, s.rows.map(make => make(ui))))))
