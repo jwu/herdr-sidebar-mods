@@ -148,7 +148,7 @@ Click the sliders beside **Spaces**. If your layout only has **Agents**, look be
 - **General** controls status icons, Git information, and terminal IDs.
 - **Spaces** controls machine load, listening ports, and the macOS coffee cup.
 - **Agents** controls sorting, child expansion, and unread color. **Clear unread when** determines whether returning to an agent clears its mark.
-- **Updates** checks GitHub’s public releases API every six hours. A newer release triggers a one-time notification and a dot on the settings button. Open **Updates** for the release link and instructions you can copy to an agent. The check sends no workspace data and installs nothing. Disable **Check for updates automatically** to use **Check now** on demand.
+- **Updates** checks GitHub’s public releases API every six hours. A newer release triggers a one-time notification and a dot on the settings button. Open **Updates** for the release link and instructions you can copy to an agent. The check sends no workspace data and installs nothing. Disable **Check for updates automatically** to use **Check now** on demand. **Star on GitHub** opens the repository. **Give feedback** opens a new public issue for you to review and submit.
 
 ### Keyboard shortcuts
 

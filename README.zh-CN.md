@@ -151,7 +151,7 @@ herdr-app do layout.switch '{"name":"main-mine"}'
 - **General** 调整状态图标的位置，开关 Git 信息和终端编号。
 - **Spaces** 开关机器负载、监听端口和 macOS 咖啡杯按钮。
 - **Agents** 调整排序、子任务默认展开方式和未读颜色。**Clear unread when** 选 **Viewed**，离开再回来就算读过。选 **Marked read**，可以保留到手动清除或开始下一轮对话。
-- **Updates** 默认每 6 小时检查一次 GitHub 公开发布信息。发现新版本时会通知一次，设置按钮上也会出现一个点。打开 Updates 可查看发布链接，或复制更新说明给 Agent。检查过程不会发送工作区数据或自动安装。关闭自动检查后，可以点 **Check now** 手动检查。
+- **Updates** 默认每 6 小时检查一次 GitHub 公开发布信息。发现新版本时会通知一次，设置按钮上也会出现一个点。打开 Updates 可查看发布链接，或复制更新说明给 Agent。检查过程不会发送工作区数据或自动安装。关闭自动检查后，可以点 **Check now** 手动检查。**Star on GitHub** 打开仓库主页，你可以在那里点 Star。**Give feedback** 打开 GitHub 公开 Issue 的填写页面，由你确认后提交。
 
 ## 快捷键
 

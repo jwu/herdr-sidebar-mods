@@ -1,13 +1,13 @@
 // Keep this file identical in both mod folders so each can open the dialog.
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { closeOverlay, notify, setShared, shared } from "herdr";
+import { closeOverlay, notify, setShared, settings, shared } from "herdr";
 import {
   STATUS_POSITION_KEY, MACHINE_STATUS_DOT, SHOW_USAGE, SHOW_PORTS, SHOW_CUP, EXPAND_TERMINALS,
   SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC, SHOW_PARENT_TERMINAL_IDS, SHOW_CHILD_TERMINAL_IDS,
   EXPAND_CHILDREN, AGENT_SORT, UNREAD_CLEAR, UNREAD_COLOR, UNREAD_COLORS, enabled,
 } from "./shared.js";
-import { AGENT_PROMPT, CHECK_UPDATES, checkForUpdate, markUpdateSeen, updateState } from "./update.js";
+import { AGENT_PROMPT, CHECK_UPDATES, REPO, checkForUpdate, markUpdateSeen, updateState } from "./update.js";
 
 // A dot on the settings button marks a release the person has not seen in the dialog yet.
 export function settingsButton(t, openSettings, mod, cursorStyle = "cursor_pointer") {
@@ -75,6 +75,11 @@ const SECTIONS = [
     ui => ui.toggle("Check for updates automatically", CHECK_UPDATES)
       .tooltip("Asks GitHub for the latest release every 6 hours."),
     updateRow,
+    ui => ui.row("Ultimate Sidebar")
+      .child(ui.button("github-star", "Star on GitHub", (_e, cx) => cx.open_url(`https://github.com/${REPO}`))
+        .tooltip("Open the repository and click Star on GitHub."))
+      .child(ui.button("github-feedback", "Give feedback", (_e, cx) => cx.open_url(`https://github.com/${REPO}/issues/new`))
+        .tooltip("Open a new public GitHub issue to report a bug or suggest a feature.")),
   ] },
 ];
 
@@ -87,7 +92,13 @@ export const settingsHeight = () => HEADER_H + FOOTER_H + 2 * BODY_PAD + FRAME +
   SECTIONS.reduce((h, s) => h + TITLE_H + TITLE_GAP + 2 * (BOX_PAD + BOX_BORDER) + s.rows.length * ROW_H, 0) +
   SECTION_GAP * (SECTIONS.length - 1);
 
-export const settingsOverlay = mod => ({ mod, kind: "dialog", width: 510, height: settingsHeight(), props: { sidebarSettings: true } });
+export function settingsOverlay(mod) {
+  // GPUI reports window pixels. Herdr scales overlay dimensions by the app zoom.
+  const viewport = globalThis.window?.viewport_size?.();
+  const available = viewport?.height ? Math.floor(viewport.height / (settings().zoom || 1)) - 24 : settingsHeight();
+  const height = Math.min(settingsHeight(), Math.max(HEADER_H + FOOTER_H + ROW_H, available));
+  return { mod, kind: "dialog", width: 510, height, props: { sidebarSettings: true } };
+}
 
 export function settingsDialog(t, overlay, cursorStyle = "cursor_pointer") {
   const row = (label, color) => h_flex().h(ROW_H).px(11).gap(12).flex_none().items_center()

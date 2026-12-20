@@ -168,6 +168,25 @@ test("Sidebar settings applies the selected status position to both panels", () 
   assert.deepEqual(closed, ["settings-overlay"]);
 });
 
+test("both settings dialogs open GitHub links on click even with automatic checks off", () => {
+  for (const mod of ["sidebar-spaces", "sidebar-agents"]) {
+    const { instance, context } = init(mod, {
+      props: () => ({ sidebarSettings: true }),
+      shared: key => key === "sidebar.updates.check" ? false : undefined,
+    });
+    const urls = [];
+    const cx = { open_url: url => urls.push(url) };
+    const dialog = instance.render(context);
+    assert.ok(byId(dialog, "update-check"));
+    uiState(byId(dialog, "github-star")).handlers.on_click({}, cx);
+    uiState(byId(dialog, "github-feedback")).handlers.on_click({}, cx);
+    assert.deepEqual(urls, [
+      "https://github.com/jwu/herdr-sidebar-mods",
+      "https://github.com/jwu/herdr-sidebar-mods/issues/new",
+    ]);
+  }
+});
+
 test("Machine status dot is off by default and follows the selected header position", () => {
   const key = "sidebar.spaces.machineStatusDot";
   const values = new Map();
@@ -227,8 +246,20 @@ test("Agents shows a settings gear beside sort when the layout has no Spaces mod
   assert.ok(uiState(controls).children.includes(sort));
   uiState(gear).handlers.on_click();
   assert.deepEqual(structuredClone(overlays), [
-    { mod: "sidebar-agents", kind: "dialog", width: 510, height: 857, props: { sidebarSettings: true } },
+    { mod: "sidebar-agents", kind: "dialog", width: 510, height: 891, props: { sidebarSettings: true } },
   ]);
+});
+
+test("settings fit a short window at the current app zoom", () => {
+  let overlay;
+  const panel = init("sidebar-spaces", {
+    openOverlay: spec => { overlay = spec; },
+    settings: () => ({ zoom: 1.25 }),
+  });
+  panel.vm.window.viewport_size = () => ({ width: 1280, height: 800 });
+  const root = panel.instance.render(panel.context);
+  uiState(byId(root, "sidebar-settings")).handlers.on_click();
+  assert.equal(overlay.height, 616);
 });
 
 test("Agents hides the settings gear when Spaces is nested in the current layout", () => {
