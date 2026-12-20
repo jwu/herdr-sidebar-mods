@@ -150,7 +150,7 @@ Click the sliders beside **Spaces**. If your layout only has **Agents**, look be
 - **Agents** controls sorting, child expansion, and unread color. **Clear unread when** determines whether returning to an agent clears its mark.
 - **Updates** checks GitHub’s public releases API every six hours. A newer release triggers a one-time notification and a dot on the settings button. Open **Updates** for the release link and instructions you can copy to an agent. The check sends no workspace data and installs nothing. Disable **Check for updates automatically** to use **Check now** on demand. **Give feedback** opens a new public issue for you to review and submit.
 
-Click **Star** next to the GitHub logo in the settings header to open the repository.
+Click **Star on** next to the GitHub logo in the settings header to open the repository.
 
 ### Keyboard shortcuts
 

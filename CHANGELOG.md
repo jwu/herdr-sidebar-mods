@@ -7,7 +7,7 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 ## Unreleased
 
 - In short windows, the settings dialog now scrolls so you can reach Updates and Done.
-- Click **Star** beside the GitHub logo in the settings header to open the repository or start a public issue from **Updates → Give feedback**.
+- Click **Star on** beside the GitHub logo in the settings header to open the repository or start a public issue from **Updates → Give feedback**.
 - Copy an install prompt from either README to try the full layout or a single panel and learn how to switch back.
 - Read the installation and configuration guide in Simplified Chinese from the README or a release archive.
 - Download Ultimate Spaces or Ultimate Agents separately from the repository’s `packages` folder to use in your own layout.
