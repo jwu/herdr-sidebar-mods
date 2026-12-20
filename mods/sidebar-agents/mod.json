@@ -6,13 +6,13 @@
       "title": "Sort agents by priority",
       "command": "sidebar-agents.sort-priority",
       "group": "Agent",
-      "words": "ultimate sidebar order needs you working done"
+      "words": "ultimate sidebar multi-agent order needs you working done"
     },
     {
       "title": "Group agents by space",
       "command": "sidebar-agents.sort-grouped",
       "group": "Agent",
-      "words": "ultimate sidebar order sort spaces"
+      "words": "ultimate sidebar multi-agent order sort spaces"
     }
   ]
 }

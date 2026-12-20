@@ -9,9 +9,10 @@ import { notify, setShared, shared } from "herdr";
 
 // The installed release. The release workflow refuses a tag that differs.
 export const VERSION = "0.23.0";
+export const PRODUCT_NAME = "Ultimate Multi-Agent Sidebar";
 export const REPO = "jwu/herdr-sidebar-mods";
 export const RELEASES = `https://github.com/${REPO}/releases`;
-export const AGENT_PROMPT = `Update the Herdr Ultimate Sidebar mods (sidebar-spaces, sidebar-agents, sidebar-workspace-status, pane-header, and sheet-tabs-mine, as installed) in ~/.config/herdr-app/mods from github.com/${REPO} to its latest release.`;
+export const AGENT_PROMPT = `Update the Herdr ${PRODUCT_NAME} mods (sidebar-spaces, sidebar-agents, sidebar-workspace-status, pane-header, and sheet-tabs-mine, as installed) in ~/.config/herdr-app/mods from github.com/${REPO} to its latest release.`;
 
 export const CHECK_UPDATES = "sidebar.updates.check"; // false: only Check now asks GitHub
 export const UPDATE_STATE = "sidebar.updates"; // { latest, url, checkedAt, toasted, seen, error }
@@ -92,7 +93,7 @@ export async function checkForUpdate({ force = false, fetchImpl = globalThis.fet
   save({ latest: tag, url, checking: 0, error: null, ...(toast ? { toasted: tag } : {}) });
   if (toast) {
     notify({
-      title: `Ultimate Sidebar ${tag} is available`,
+      title: `${PRODUCT_NAME} ${tag} is available`,
       body: `You have ${VERSION}. Open Sidebar settings to see the release or copy the update line for your agent.`,
       level: "info",
       timeout: 10000,

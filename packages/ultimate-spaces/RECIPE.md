@@ -1,6 +1,6 @@
 # Ultimate Spaces
 
-Find the right checkout in a multi-machine setup. This multi-space sidebar groups projects by host and shows CPU, memory, Git branches and listening ports. Expand a project to see its background terminals. Part of Ultimate Sidebar (Multi Agent × Multi Space × Multi Machine).
+Find the right checkout in a multi-machine setup. This multi-space sidebar groups projects by host and shows CPU, memory, Git branches and listening ports. Expand a project to see its background terminals. Part of Ultimate Multi-Agent Sidebar (Multi Agent × Multi Space × Multi Machine).
 
 ![Ultimate Spaces](preview.png)
 

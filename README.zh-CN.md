@@ -1,4 +1,4 @@
-# Herdr Ultimate Sidebar
+# Herdr Ultimate Multi-Agent Sidebar
 
 [English](README.md) · **简体中文**
 
@@ -24,7 +24,7 @@ https://github.com/jwu/herdr-sidebar-mods/tree/main
 
 ## 安装
 
-在 [Herdr Gallery](https://herdr.dev/gallery/) 搜索 `jwu`，**Layouts** 下能找到完整布局 **Ultimate Sidebar**，[**Mods**](https://herdr.dev/gallery/?type=mods) 下能找到两个独立面板。只想试一个面板，可以把下面对应的指令发给 Agent。两个面板都支持 Herdr App 0.1.16 及以上版本。
+在 [Herdr Gallery](https://herdr.dev/gallery/) 搜索 `jwu`，**Layouts** 下能找到完整布局 **Ultimate Multi-Agent Sidebar**，[**Mods**](https://herdr.dev/gallery/?type=mods) 下能找到两个独立面板。只想试一个面板，可以把下面对应的指令发给 Agent。两个面板都支持 Herdr App 0.1.16 及以上版本。
 
 **[Ultimate Spaces](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces)** · 按机器、分支和端口区分同名项目。
 
@@ -146,7 +146,7 @@ herdr-app do layout.switch '{"name":"main-mine"}'
 
 点击 **Spaces** 右边的滑杆按钮。如果只装了 **Agents**，入口就在排序按钮旁边。
 
-<a href="https://jwu.github.io/public/herdr/settings-entry.webp"><img src="https://jwu.github.io/public/herdr/settings-entry.webp" alt="Spaces 右侧的设置入口" width="68.7%"></a> <a href="https://jwu.github.io/public/herdr/settings.webp"><img src="https://jwu.github.io/public/herdr/settings.webp" alt="侧栏的四组设置" width="30%"></a>
+<a href="https://jwu.github.io/public/herdr/settings-entry.webp"><img src="https://jwu.github.io/public/herdr/settings-entry.webp" alt="Spaces 右侧的设置入口" width="68.7%"></a> <a href="docs/sidebar-settings.png"><img src="docs/sidebar-settings.png" alt="侧栏的四组设置" width="30%"></a>
 
 - **General** 调整状态图标的位置，开关 Git 信息和终端编号。
 - **Spaces** 开关机器负载、监听端口和 macOS 咖啡杯按钮。

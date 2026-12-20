@@ -56,6 +56,8 @@ test("a newer release is announced once, with automatic checks every six hours",
   assert.equal(gh.calls.length, 1);
   assert.equal(u.available, true);
   assert.equal(u.latest, "99.0.0");
+  assert.equal(toasts[0].title, "Ultimate Multi-Agent Sidebar 99.0.0 is available");
+  assert.ok(update.AGENT_PROMPT.startsWith("Update the Herdr Ultimate Multi-Agent Sidebar mods"));
   assert.equal(u.unseen, true);
   assert.equal(toasts.length, 1);
 

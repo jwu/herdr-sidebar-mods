@@ -1,8 +1,8 @@
-# Ultimate Sidebar
+# Ultimate Multi-Agent Sidebar
 
 Multi Agent × Multi Space × Multi Machine. Find the right checkout in a multi-machine setup. The multi-space view groups projects by host and shows CPU, memory, branch and port. In a multi-agent session, a child waiting for input can move its parent up the list. Tabs and pane headers show which tasks are still running.
 
-![Ultimate Sidebar](preview.png)
+![Ultimate Multi-Agent Sidebar](preview.png)
 
 **What you see:**
 
@@ -62,7 +62,7 @@ Read activity from the sidebar, even across machines. The same marks appear on e
 
 **Sidebar settings**
 
-Click the sliders beside Spaces, or beside the sort button when Agents is installed alone. The 510 px wide Ultimate Sidebar Settings dialog has a 17 px heading, four bordered sections with 34 px rows, a scrolling body in short windows and a blue Done button. Changes apply immediately. All switches start on.
+Click the sliders beside Spaces, or beside the sort button when Agents is installed alone. The 510 px wide Ultimate Multi-Agent Sidebar Settings dialog has a 17 px heading, four bordered sections with 34 px rows, a scrolling body in short windows and a blue Done button. Changes apply immediately. All switches start on.
 
 - **General** puts status icons on the right by default or on the left. Toggle branch and remote, changes and conflicts, ahead and behind, parent IDs in Agents and child IDs in both trees separately.
 - **Spaces** places the machine dot Off, First, After Icon or Last. Toggle load, listening ports, default expansion of child terminals and the keep-awake button.

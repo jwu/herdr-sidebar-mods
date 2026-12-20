@@ -296,7 +296,7 @@ test("Agents settings overlay renders without starting the panel", () => {
     agents: unexpected, setBadge: unexpected, setAgentOrder: unexpected,
   }, { pins: "[]" });
   const dialog = instance.render(context);
-  assert.match(textOf(dialog), /Ultimate Sidebar Settings/);
+  assert.match(textOf(dialog), /Ultimate Multi-Agent Sidebar Settings/);
   assert.equal(context.tasks.length, 0);
   assert.equal(context.timers.length, 0);
   assert.equal(mocks.gpuiBase.scrollHandles.length, 0);

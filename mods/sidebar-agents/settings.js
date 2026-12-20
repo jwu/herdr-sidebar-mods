@@ -7,7 +7,7 @@ import {
   SHOW_GIT_BRANCH, SHOW_GIT_CHANGES, SHOW_GIT_SYNC, SHOW_PARENT_TERMINAL_IDS, SHOW_CHILD_TERMINAL_IDS,
   EXPAND_CHILDREN, AGENT_SORT, UNREAD_CLEAR, UNREAD_COLOR, UNREAD_COLORS, enabled,
 } from "./shared.js";
-import { AGENT_PROMPT, CHECK_UPDATES, REPO, checkForUpdate, markUpdateSeen, updateState } from "./update.js";
+import { AGENT_PROMPT, CHECK_UPDATES, PRODUCT_NAME, REPO, checkForUpdate, markUpdateSeen, updateState } from "./update.js";
 
 // A dot on the settings button marks a release the person has not seen in the dialog yet.
 export function settingsButton(t, openSettings, mod, cursorStyle = "cursor_pointer") {
@@ -75,7 +75,7 @@ const SECTIONS = [
     ui => ui.toggle("Check for updates automatically", CHECK_UPDATES)
       .tooltip("Asks GitHub for the latest release every 6 hours."),
     updateRow,
-    ui => ui.row("Ultimate Sidebar")
+    ui => ui.row(PRODUCT_NAME)
       .child(ui.button("github-feedback", "Give feedback", (_e, cx) => cx.open_url(`https://github.com/${REPO}/issues/new`))
         .tooltip("Open a new public GitHub issue to report a bug or suggest a feature.")),
   ] },
@@ -132,7 +132,7 @@ export function settingsDialog(t, overlay, mod, cursorStyle = "cursor_pointer") 
   // Sized to fit (settingsHeight); the scrollbar is only for a window too short for that.
   return v_flex().size_full().min_h(0).bg(t.popover).text_size(13).text_color(t.foreground)
     .child(h_flex().h(HEADER_H).flex_none().px(18).items_center().border_b(1).border_color(t.border)
-      .child(div().flex_1().min_w(0).truncate().text_size(17).font_semibold().child("Ultimate Sidebar Settings"))
+      .child(div().flex_1().min_w(0).truncate().text_size(17).font_semibold().child(`${PRODUCT_NAME} Settings`))
       .child(div().id("github-star").flex_none().flex().items_center().gap(6).px(10).h(28).rounded(6)
         .border_1().border_color("#e9a31780").bg("#ffba191c").text_size(12).font_semibold()[cursorStyle]()
         .hover(s => s.bg("#ffba1938").border_color("#e9a317"))

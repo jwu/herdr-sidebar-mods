@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- Ultimate Sidebar is now **Ultimate Multi-Agent Sidebar**. Your existing layout, settings and shortcuts keep working.
+
 ## 0.23.0 - 2026-12-20
 
 - After the Herdr Gallery refreshes its index, search for “Multi Agent”, “Multi Space” or “Multi Machine” to find Ultimate Sidebar and its panels.

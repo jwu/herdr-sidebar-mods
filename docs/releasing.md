@@ -1,4 +1,4 @@
-# Releasing Herdr Ultimate Sidebar
+# Releasing Herdr Ultimate Multi-Agent Sidebar
 
 The mods share one version. Use a patch release for fixes, a minor release
 for new features, and a major release for breaking changes after 1.0.
@@ -16,7 +16,7 @@ for new features, and a major release for breaking changes after 1.0.
 3. Create and push a version tag. Replace `v0.1.0` with the version you intend to publish.
 
    ```sh
-   git tag -a v0.1.0 -m "Herdr Ultimate Sidebar v0.1.0"
+   git tag -a v0.1.0 -m "Herdr Ultimate Multi-Agent Sidebar v0.1.0"
    git push origin v0.1.0
    ```
 

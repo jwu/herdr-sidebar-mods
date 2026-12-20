@@ -1,4 +1,4 @@
-# Herdr Ultimate Sidebar
+# Herdr Ultimate Multi-Agent Sidebar
 
 **English** · [简体中文](README.zh-CN.md)
 
@@ -15,7 +15,7 @@ Note my current layout and check the mods.
 Switch to the new layout and give me the command to switch back.
 ```
 
-[![Ultimate Sidebar showing 32 agents across 8 machines with simulated data. Open the full panel view.](docs/sidebar-wide.png)](docs/sidebar-full.png)
+[![Ultimate Multi-Agent Sidebar showing 32 agents across 8 machines with simulated data. Open the full panel view.](docs/sidebar-wide.png)](docs/sidebar-full.png)
 
 [See all eight machines](docs/sidebar-full.png) · [See the full Herdr window](https://jwu.github.io/public/herdr/workspace.webp)
 
@@ -25,7 +25,7 @@ The demo uses simulated data and shows both panels side by side for comparison. 
 
 ## Install
 
-In the [Herdr Gallery](https://herdr.dev/gallery/), search for `jwu` under **Layouts** for **Ultimate Sidebar**, or under [**Mods**](https://herdr.dev/gallery/?type=mods) for either panel. To try just one panel in a copy of your layout, send your agent one of the prompts below. Both panels work with Herdr App 0.1.16+.
+In the [Herdr Gallery](https://herdr.dev/gallery/), search for `jwu` under **Layouts** for **Ultimate Multi-Agent Sidebar**, or under [**Mods**](https://herdr.dev/gallery/?type=mods) for either panel. To try just one panel in a copy of your layout, send your agent one of the prompts below. Both panels work with Herdr App 0.1.16+.
 
 **[Ultimate Spaces](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces)** · Find a project by machine, branch and port.
 
@@ -143,7 +143,7 @@ The [workspace footer](https://jwu.github.io/public/herdr/footer.webp) shows the
 
 Click the sliders beside **Spaces**. If your layout only has **Agents**, look beside its sort button.
 
-<a href="https://jwu.github.io/public/herdr/settings-entry.webp"><img src="https://jwu.github.io/public/herdr/settings-entry.webp" alt="Sliders button next to Spaces" width="68.7%"></a> <a href="https://jwu.github.io/public/herdr/settings.webp"><img src="https://jwu.github.io/public/herdr/settings.webp" alt="General, Spaces, Agents, and Updates settings" width="30%"></a>
+<a href="https://jwu.github.io/public/herdr/settings-entry.webp"><img src="https://jwu.github.io/public/herdr/settings-entry.webp" alt="Sliders button next to Spaces" width="68.7%"></a> <a href="docs/sidebar-settings.png"><img src="docs/sidebar-settings.png" alt="General, Spaces, Agents, and Updates settings" width="30%"></a>
 
 - **General** controls status icons, Git information, and terminal IDs.
 - **Spaces** controls machine load, listening ports, and the macOS coffee cup.
