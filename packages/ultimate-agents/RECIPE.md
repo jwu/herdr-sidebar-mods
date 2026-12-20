@@ -1,6 +1,6 @@
 # Ultimate Agents
 
-See which agents need an answer, which have replied and which are still working across your machines. Sort by priority or group by space, pin a conversation and jump straight to its pane. Expand a parent to check on its children without losing your place.
+See who needs an answer across machines. In a multi-agent session, expand the parent to find a blocked child or spot the yellow dot when the parent has replied but a child is still working. Sort by priority, group by space or pin a conversation. Part of Ultimate Sidebar (Multi Agent × Multi Space × Multi Machine).
 
 ![Ultimate Agents](preview.png)
 

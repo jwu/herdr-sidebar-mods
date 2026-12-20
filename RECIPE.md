@@ -1,6 +1,6 @@
 # Ultimate Sidebar
 
-Ultimate Sidebar is a Herdr layout for working across machines. Find a project by branch, load or listening port in Spaces, then look down to Agents to see who needs an answer. On the right, curved tabs show activity above a sheet of rounded terminal panes. Each pane names its program, terminal and folder. The workspace footer keeps the current machine and branch in view.
+Multi Agent × Multi Space × Multi Machine. Find the right checkout in a multi-machine setup. The multi-space view groups projects by host and shows CPU, memory, branch and port. In a multi-agent session, a child waiting for input can move its parent up the list. Tabs and pane headers show which tasks are still running.
 
 ![Ultimate Sidebar](preview.png)
 

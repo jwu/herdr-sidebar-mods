@@ -1,6 +1,6 @@
 # Ultimate Spaces
 
-Find a project across local and remote machines by its branch or listening port. Each machine shows CPU and memory use above its spaces, with linked worktrees and background terminals tucked under the projects they belong to.
+Find the right checkout in a multi-machine setup. This multi-space sidebar groups projects by host and shows CPU, memory, Git branches and listening ports. Expand a project to see its background terminals. Part of Ultimate Sidebar (Multi Agent × Multi Space × Multi Machine).
 
 ![Ultimate Spaces](preview.png)
 
