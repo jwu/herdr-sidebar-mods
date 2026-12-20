@@ -182,7 +182,9 @@ test("both settings dialogs open GitHub links on click even with automatic check
     assert.ok(byId(body, "update-check"));
     assert.ok(byId(body, "github-feedback"));
     assert.equal(byId(body, "github-star"), undefined);
-    uiState(byId(header, "github-star")).handlers.on_click({}, cx);
+    const star = byId(header, "github-star");
+    assert.match(textOf(star), /★\s*Star on GitHub/);
+    uiState(star).handlers.on_click({}, cx);
     uiState(byId(dialog, "github-feedback")).handlers.on_click({}, cx);
     assert.deepEqual(urls, [
       "https://github.com/jwu/herdr-sidebar-mods",
