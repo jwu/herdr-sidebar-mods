@@ -170,10 +170,13 @@ test("Sidebar settings applies the selected status position to both panels", () 
 
 test("both settings dialogs open GitHub links on click even with automatic checks off", () => {
   for (const mod of ["sidebar-spaces", "sidebar-agents"]) {
-    const { instance, context } = init(mod, {
+    const { instance, context, vm } = init(mod, {
       props: () => ({ sidebarSettings: true }),
       shared: key => key === "sidebar.updates.check" ? false : undefined,
     });
+    const icons = [];
+    const svg = vm.svg;
+    vm.svg = path => { icons.push(path); return svg(path); };
     const urls = [];
     const cx = { open_url: url => urls.push(url) };
     const dialog = instance.render(context);
@@ -183,7 +186,8 @@ test("both settings dialogs open GitHub links on click even with automatic check
     assert.ok(byId(body, "github-feedback"));
     assert.equal(byId(body, "github-star"), undefined);
     const star = byId(header, "github-star");
-    assert.match(textOf(star), /★\s*Star on GitHub/);
+    assert.equal(textOf(star), "Star on GitHub");
+    assert.ok(icons.includes(`mods/${mod}/star.svg`));
     uiState(star).handlers.on_click({}, cx);
     uiState(byId(dialog, "github-feedback")).handlers.on_click({}, cx);
     assert.deepEqual(urls, [

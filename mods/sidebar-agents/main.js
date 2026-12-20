@@ -500,7 +500,7 @@ export default class Agents extends View {
     const t = theme();
     const view = props();
     if (view?.sortMenu) return this.sortMenu(t);
-    if (view?.sidebarSettings) return settingsDialog(t, view.overlay, "cursor_default");
+    if (view?.sidebarSettings) return settingsDialog(t, view.overlay, "sidebar-agents", "cursor_default");
     const collapsed = narrow();
     const leading = statusAtStart();
     const expandChildren = enabled(EXPAND_CHILDREN);

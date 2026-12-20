@@ -1297,7 +1297,7 @@ export default class Spaces extends View {
   render() {
     const t = theme();
     const view = props();
-    if (view?.sidebarSettings) return settingsDialog(t, view.overlay);
+    if (view?.sidebarSettings) return settingsDialog(t, view.overlay, "sidebar-spaces");
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();

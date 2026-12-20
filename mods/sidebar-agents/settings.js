@@ -98,7 +98,7 @@ export function settingsOverlay(mod) {
   return { mod, kind: "dialog", width: 510, height, props: { sidebarSettings: true } };
 }
 
-export function settingsDialog(t, overlay, cursorStyle = "cursor_pointer") {
+export function settingsDialog(t, overlay, mod, cursorStyle = "cursor_pointer") {
   const row = (label, color) => h_flex().h(ROW_H).px(11).gap(12).flex_none().items_center()
     .child(div().flex_1().min_w(0).truncate().when(Boolean(color), el => el.text_color(t[color])).child(label));
   const button = (id, text, onClick, primary = false) => div().id(id).px(10).h(24).flex_none().flex().items_center()
@@ -138,7 +138,7 @@ export function settingsDialog(t, overlay, cursorStyle = "cursor_pointer") {
         .hover(s => s.bg("#ffba1938").border_color("#e9a317"))
         .tooltip("Open the repository and click Star on GitHub.")
         .on_click((_e, cx) => cx.open_url(`https://github.com/${REPO}`))
-        .child(div().text_size(16).text_color("#efa914").child("★"))
+        .child(svg(`mods/${mod}/star.svg`).size(16).flex_none().text_color("#e6a00b"))
         .child("Star on GitHub")))
     .child(v_flex().id("sidebar-settings-scroll").flex_1().min_h(0).px(18).py(BODY_PAD).gap(SECTION_GAP)
       .overflow_y_scrollbar().mode("hover")
