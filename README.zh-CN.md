@@ -4,7 +4,15 @@
 
 在多台机器上同时跑着一批编程 Agent，怎么找到刚才改代码的那个终端？在 [Herdr 桌面版](https://herdr.dev/) 里，用 **Spaces** 按机器、分支和端口找项目，用 **Agents** 看谁在等你回答。后台子任务需要确认时，展开父会话就能找到它。
 
-[安装](#安装) · [Spaces](#spaces) · [Agents](#agents) · [侧栏设置](#侧栏设置) · [快捷键](#快捷键) · [大仓库](#大仓库) · [只装一个面板](#手动安装)
+**试用完整布局** · [Herdr App](https://herdr.dev/) 0.1.19+ · [只装一个面板](#安装) · [手动安装](#使用完整布局)
+
+在运行 Herdr App 的机器上，把下面这段话复制给编程 Agent：
+
+```text
+请先读 ~/.config/herdr-app/AGENTS.md，添加下面的布局，保留原文件。
+https://github.com/jwu/herdr-sidebar-mods/tree/main
+记下当前布局名，检查各个 Mod，切换到新布局，并告诉我切回原布局的命令。
+```
 
 [![8 台机器上的 32 个 Agent，使用模拟数据。点击查看两个面板的全图。](docs/sidebar-wide.png)](docs/sidebar-full.png)
 
@@ -12,18 +20,46 @@
 
 为了方便对照，演示图用模拟数据把两个面板并排放在一起。随附的布局里，Spaces 在上，Agents 在下。两个面板也可以单独使用。
 
+[Spaces](#spaces) · [Agents](#agents) · [侧栏设置](#侧栏设置) · [快捷键](#快捷键) · [大仓库](#大仓库)
+
 ## 安装
 
+在 [Herdr Gallery](https://herdr.dev/gallery/) 搜索 `jwu`，**Layouts** 下能找到完整布局 **Ultimate Sidebar**，[**Mods**](https://herdr.dev/gallery/?type=mods) 下能找到两个独立面板。只想试一个面板，可以把下面对应的指令发给 Agent。两个面板都支持 Herdr App 0.1.16 及以上版本。
+
+**[Ultimate Spaces](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces)** · 按机器、分支和端口区分同名项目。
+
+```text
+请先读 ~/.config/herdr-app/AGENTS.md，复制当前布局，只在副本里添加这个面板：
+https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces
+保留原文件，检查 Mod 后切换到副本，并告诉我如何切回原布局。
+```
+
+**[Ultimate Agents](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-agents)** · 看谁在等你回复，哪些子任务还在跑。
+
+```text
+请先读 ~/.config/herdr-app/AGENTS.md，复制当前布局，只在副本里添加这个面板：
+https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-agents
+保留原文件，检查 Mod 后切换到副本，并告诉我如何切回原布局。
+```
+
+**切回原布局** · 试用前运行 `herdr-app status`，记下 `layout` 的值。假设原布局叫 `main`，用下面的命令切回。自定义布局请把 `main` 换成记下的名字。
+
+```sh
+herdr-app do layout.switch '{"name":"main"}'
+```
+
 ### 使用完整布局
+
+先运行 `herdr-app status` 记下当前布局名。**手动安装会更新五个同名 Mod**，如果改过这些 Mod，请先备份。已有的同名布局和主题会保留。切回原布局不会撤销 Mod 更新。
 
 需要 **Herdr App 0.1.19 或更新版本**。下载并解压[最新版本](https://github.com/jwu/herdr-sidebar-mods/releases/latest)，或克隆本仓库。在解压目录或仓库根目录运行：
 
 ```sh
-sh scripts/install.sh
+sh scripts/install.sh &&
 herdr-app do layout.switch '{"name":"main-mine"}'
 ```
 
-第一条命令会更新五个同名 Mod，安装两份布局和 One Half Dark 主题。已有的同名布局和主题会保留。第二条命令切换到 `main-mine`。
+脚本会补齐缺少的布局和 One Half Dark 主题。第二条命令切换到 `main-mine`。
 
 - `main-mine` 包含两个侧栏面板、标签栏、窗格标题和工作区状态栏。保留原生机器菜单，窗格之间和工作区四周留出 8 像素间距。布局沿用全局主题，在 Herdr 的主题选择器里选 `one-half-dark` 就能用上截图里的配色。
 - `terminals-one-half-dark` 隐藏侧栏，默认使用 One Half Dark 主题。

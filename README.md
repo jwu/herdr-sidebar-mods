@@ -4,7 +4,16 @@
 
 Run [Herdr](https://herdr.dev/) across multiple machines? Use **Spaces** to find the right checkout by host, branch and port. Use **Agents** to see which session needs an answer, even when it’s a child working in the background.
 
-[Install](#install) · [Spaces](#spaces) · [Agents](#agents) · [Sidebar settings](#sidebar-settings) · [Large repositories](#large-repositories)
+**Try the full layout** · [Herdr App](https://herdr.dev/) 0.1.19+ · [Just one panel](#install) · [Manual install](#ready-to-use-layout)
+
+On the machine running Herdr App, paste this into your coding agent.
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and add this layout without overwriting my files:
+https://github.com/jwu/herdr-sidebar-mods/tree/main
+Note my current layout and check the mods.
+Switch to the new layout and give me the command to switch back.
+```
 
 [![Ultimate Sidebar showing 32 agents across 8 machines with simulated data. Open the full panel view.](docs/sidebar-wide.png)](docs/sidebar-full.png)
 
@@ -12,18 +21,46 @@ Run [Herdr](https://herdr.dev/) across multiple machines? Use **Spaces** to find
 
 The demo uses simulated data and shows both panels side by side for comparison. The bundled layout puts Spaces above Agents. You can also [add either panel to your own layout](#add-panels-to-your-own-layout).
 
+[Spaces](#spaces) · [Agents](#agents) · [Sidebar settings](#sidebar-settings) · [Large repositories](#large-repositories)
+
 ## Install
 
+In the [Herdr Gallery](https://herdr.dev/gallery/), search for `jwu` under **Layouts** for **Ultimate Sidebar**, or under [**Mods**](https://herdr.dev/gallery/?type=mods) for either panel. To try just one panel in a copy of your layout, send your agent one of the prompts below. Both panels work with Herdr App 0.1.16+.
+
+**[Ultimate Spaces](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces)** · Find a project by machine, branch and port.
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and add this mod to a copy of my layout:
+https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-spaces
+Keep my files intact, check the mod, switch to the copy and tell me how to switch back.
+```
+
+**[Ultimate Agents](https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-agents)** · See who needs a reply and which child tasks are still running.
+
+```text
+Read ~/.config/herdr-app/AGENTS.md and add this mod to a copy of my layout:
+https://github.com/jwu/herdr-sidebar-mods/tree/main/packages/ultimate-agents
+Keep my files intact, check the mod, switch to the copy and tell me how to switch back.
+```
+
+**Switch back** · Before trying a layout, run `herdr-app status` and note the `layout` value. If it was `main`, use the command below. For a custom layout, replace `main` with the name you noted.
+
+```sh
+herdr-app do layout.switch '{"name":"main"}'
+```
+
 ### Ready-to-use layout
+
+Note your current layout with `herdr-app status` before installing. **The script updates all five mods in place.** Back up any local edits to them first. Existing layouts and themes are preserved. Switching back leaves the updated mods in place.
 
 For the full sidebar, tab bar, pane headers and workspace footer, use **Herdr App 0.1.19 or later**. Download and extract the [latest release](https://github.com/jwu/herdr-sidebar-mods/releases/latest) or clone this repository. From the extracted directory or repository root, run:
 
 ```sh
-sh scripts/install.sh
+sh scripts/install.sh &&
 herdr-app do layout.switch '{"name":"main-mine"}'
 ```
 
-The installer updates all five mods and adds two layouts and the One Half Dark theme. It keeps existing layouts and themes with the same names. To try a newer bundled layout alongside your own, copy the bundled JSON file into `~/.config/herdr-app/layouts/` under a new name and switch to that name.
+The installer adds any missing layouts and the One Half Dark theme. To try a newer bundled layout alongside your own, copy the bundled JSON file into `~/.config/herdr-app/layouts/` under a new name and switch to that name.
 
 - `main-mine` follows your global theme. Choose `one-half-dark` in Herdr’s theme picker to match the screenshot. The layout keeps the native machine menu and leaves an 8 px gap between panes and around the work area.
 - `terminals-one-half-dark` hides the sidebar and uses One Half Dark by default.
