@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+- The Herdr Gallery previews now show how Spaces groups projects by machine and how Agents tracks parent and child sessions alongside a Pi conversation.
+
 - Ultimate Sidebar is now **Ultimate Multi-Agent Sidebar**. Your existing layout, settings and shortcuts keep working.
 
 ## 0.23.0 - 2026-12-20
