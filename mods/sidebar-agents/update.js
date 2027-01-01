@@ -8,7 +8,7 @@
 import { notify, setShared, shared } from "herdr";
 
 // The installed release. The release workflow refuses a tag that differs.
-export const VERSION = "0.23.0";
+export const VERSION = "0.24.0";
 export const PRODUCT_NAME = "Ultimate Multi-Agent Sidebar";
 export const REPO = "jwu/herdr-sidebar-mods";
 export const RELEASES = `https://github.com/${REPO}/releases`;

@@ -6,6 +6,8 @@ that section into the release's notes. Releases up to 0.8.1 are listed on
 
 ## Unreleased
 
+## 0.24.0 - 2027-01-01
+
 - Hover over a pane header and click the pencil to rename just that pane.
 - The README now links to tutorials on setting up Herdr and reviewing code with multiple agents.
 - The layout preview now says **Multi-Machine × Multi-Agent** to avoid suggesting a fixed number of machines or agents.
