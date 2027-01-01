@@ -1,7 +1,7 @@
 // A pane's header, for layouts that frame their panes:
 //   { "tab": "active", "pane": { "header": { "content": { "mod": "pane-header" } } } }
 // Shows the program icon, pane name or terminal title, terminal ID, folder, and agent status.
-// Buttons split, zoom, close, or send a child terminal back to its parent.
+// Buttons rename, split, zoom, close, or send a child terminal back to its parent.
 // Props from the app: { pane, terminal }. Click the header to focus the pane.
 
 import { View, div, svg, image } from "gpui-kit";
@@ -132,6 +132,8 @@ export default class Pane extends View {
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
       .when(st === "unread", el => el.child(div().size(7).flex_none().rounded(4).bg(unreadColor(t))))
       .when(this.hovered, el => el
+        .child(this.button(t, `ph-rename-${pane}`, "pencil", "pane.rename", { pane })
+          .cursor_pointer().tooltip("Rename pane"))
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))
         .child(this.button(t, `ph-z-${pane}`, p.zoomed ? "unzoom" : "zoom", "pane.zoom", { pane }))

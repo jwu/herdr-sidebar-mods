@@ -2,6 +2,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadMod, uiState } from "./load-mod.mjs";
 
+test("the hover pencil opens Rename for its own pane without focusing it", () => {
+  const commands = [];
+  const { createInstance } = loadMod("pane-header", {
+    panes: () => [{ pane: "p1", focused: true }, { pane: "p2" }],
+    props: () => ({ pane: "p2" }),
+    run: (command, args) => commands.push([command, args.pane, args.name]),
+  });
+  const view = createInstance();
+  view.init();
+  const pencil = () => uiState(view.render()).children.map(uiState)
+    .find(child => child?.id === "ph-rename-p2");
+  const hover = uiState(view.render()).handlers.on_hover;
+  assert.equal(pencil(), undefined);
+  hover(true, { notify() {} });
+  let stopped = false;
+  pencil().handlers.on_click({}, { stop_propagation() { stopped = true; } });
+  assert.ok(stopped);
+  assert.deepEqual(commands, [["pane.rename", "p2", undefined]]);
+  hover(false, { notify() {} });
+  assert.equal(pencil(), undefined);
+});
+
 test("the pane title prefers a custom name and falls back after it is cleared", () => {
   const pane = {
     pane: "p1",
